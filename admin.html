@@ -8,7 +8,6 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet" />
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="https://accounts.google.com/gsi/client" async defer></script>
   <script src="./config.js"></script>
   <style>
     :root {
@@ -291,7 +290,7 @@
               </div>
               <div class="row">
                 <button class="alt" id="copyPairBtn" type="button">Copy Code</button>
-                <button class="alt" id="gdriveBtn" type="button">☁️ Backup to Google Drive</button>
+                <button class="alt" id="gdriveBtn" type="button">☁️ Sync Folder to Google Drive</button>
                 <button class="alt" id="refreshPrintBtn" type="button">Refresh</button>
               </div>
             </div>
@@ -315,7 +314,7 @@
         <!-- EVENTS -->
         <section id="tab-sesi" style="display:none;">
           <h1>Events</h1>
-          <p class="sub">Each event gets its own iPad booth link and gallery folder.</p>
+          <p class="sub">Each event gets its own iPad booth link, gallery folder, and automatic Google Drive folder.</p>
           <div class="card">
             <div class="row">
               <input id="newSessionName" placeholder="e.g. MYY COLLECTORS MARKET 2.0" style="flex:2;min-width:220px;" />
@@ -349,7 +348,6 @@
               <label>Upload 4R PNG/JPG Frame (1200 × 1800)</label>
               <input id="frameFile" type="file" accept="image/png,image/jpeg" />
 
-              <!-- Magic Hole Puncher from Video 3 -->
               <div style="margin-top:12px;padding:12px;border-radius:16px;background:#fff0f7;border:1px solid #efd5e2;">
                 <div style="font-weight:800;font-size:13px;color:var(--accent-dark);">✨ Auto Hole Puncher (Lubangi Frame)</div>
                 <div class="muted" style="margin:3px 0 8px;">If your frame has solid green, blue, or white photo boxes, align the 3 slots and punch transparent holes!</div>
@@ -679,7 +677,6 @@
         };
       });
 
-      // FIXED +1 PRINT: Inserts ONE new row with a unique UUID in `print_jobs`!
       grid.querySelectorAll('[data-reprint-id]').forEach((btn) => {
         btn.onclick = () => reprintPhoto(btn);
       });
@@ -732,40 +729,45 @@
       await refreshSoftcopyGallery();
     }
 
-    // Free Google Drive Auto-Backup via Browser OAuth
-    document.getElementById('gdriveBtn').onclick = () => {
-      const clientId = window.BOOTH_ENV.GOOGLE_CLIENT_ID;
-      if (!clientId) {
-        return setStatus('Add your free GOOGLE_CLIENT_ID in config.js first to enable Google Drive backup.');
+    // Manual sync folder ke Google Apps Script (Auto-cipta folder Event)
+    document.getElementById('gdriveBtn').onclick = async () => {
+      const webhookUrl = window.BOOTH_ENV.DRIVE_WEBHOOK_URL;
+      if (!webhookUrl) {
+        return setStatus('DRIVE_WEBHOOK_URL belum diisi dalam config.js.');
       }
-      const tokenClient = google.accounts.oauth2.initTokenClient({
-        client_id: clientId,
-        scope: 'https://www.googleapis.com/auth/drive.file',
-        callback: async (resp) => {
-          if (resp.error) return setStatus(resp.error);
-          setStatus(`Backing up ${lastLoadedPhotos.length} strips to Google Drive...`);
-          let uploaded = 0;
-          for (const item of lastLoadedPhotos) {
-            const url = sb.storage.from('booth-assets').getPublicUrl(item.storagePath).data.publicUrl;
-            const imgBlob = await (await fetch(url)).blob();
-            const metadata = { name: `${item.folderLabel}_${item.fileName}`, mimeType: 'image/jpeg' };
-            const form = new FormData();
-            form.append('metadata', new Blob([JSON.stringify(metadata)], { type: 'application/json' }));
-            form.append('file', imgBlob);
-            const upRes = await fetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart', {
-              method: 'POST',
-              headers: { Authorization: `Bearer ${resp.access_token}` },
-              body: form
-            });
-            if (upRes.ok) uploaded++;
-          }
-          setStatus(`✓ Backed up ${uploaded} photo strips to your Google Drive!`);
-        }
-      });
-      tokenClient.requestAccessToken({ prompt: 'consent' });
+      if (!lastLoadedPhotos.length) {
+        return setStatus('Tiada gambar dalam folder ini untuk di-sync.');
+      }
+      const btn = document.getElementById('gdriveBtn');
+      btn.disabled = true;
+      let sent = 0;
+
+      for (const item of lastLoadedPhotos) {
+        setStatus(`Menghantar ${sent + 1}/${lastLoadedPhotos.length} ke Google Drive (${item.folderLabel})...`);
+        try {
+          const url = sb.storage.from('booth-assets').getPublicUrl(item.storagePath).data.publicUrl;
+          const imgBlob = await (await fetch(url)).blob();
+          const base64 = await new Promise((resolve) => {
+            const r = new FileReader();
+            r.onloadend = () => resolve(r.result);
+            r.readAsDataURL(imgBlob);
+          });
+          await fetch(webhookUrl, {
+            method: 'POST',
+            mode: 'no-cors',
+            body: JSON.stringify({
+              eventName: item.folderLabel || 'General',
+              fileName: item.fileName,
+              imageBase64: base64
+            })
+          });
+          sent++;
+        } catch {}
+      }
+      btn.disabled = false;
+      setStatus(`✓ Selesai sync ${sent} gambar ke folder Google Drive!`);
     };
 
-    // Magic Chroma-Key Hole Puncher (Lubangi Frame)
     document.getElementById('punchHolesBtn').onclick = async () => {
       const tpl = getActiveTpl();
       if (!tpl || !tpl.overlayUrl) return setStatus('Upload a frame image first.');
@@ -801,7 +803,7 @@
               (mode === 'green' && g > 140 && g > r * 1.25 && g > b * 1.25) ||
               (mode === 'blue' && b > 140 && b > r * 1.25 && b > g * 1.25) ||
               (mode === 'white' && r > 225 && g > 225 && b > 225);
-            if (isTarget) d[i + 3] = 0; // Make transparent
+            if (isTarget) d[i + 3] = 0;
           }
           ctx.putImageData(imgData, x, y);
         });
