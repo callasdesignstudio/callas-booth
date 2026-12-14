@@ -76,14 +76,14 @@
 
     .strip {
       position: fixed; left: 50%; bottom: max(22px, env(safe-area-inset-bottom)); transform: translateX(-50%);
-      z-index: 18; display: none; gap: 12px; padding: 10px 14px; border-radius: 20px;
+      z-index: 18; display: none; gap: 10px; padding: 10px 14px; border-radius: 20px; max-width: 94vw; overflow-x: auto;
       background: rgba(255, 232, 243, 0.22); backdrop-filter: blur(14px);
       border: 1px solid rgba(255, 255, 255, 0.42);
     }
     .thumb {
-      width: min(21vw, 140px); aspect-ratio: 1 / 1; position: relative; overflow: hidden;
+      flex: 0 0 min(18vw, 110px); aspect-ratio: 1 / 1; position: relative; overflow: hidden;
       background: rgba(255, 235, 245, 0.22); border: 1.5px solid rgba(255, 255, 255, 0.45); border-radius: 12px;
-      display: flex; align-items: center; justify-content: center; font-size: 26px; font-weight: 800;
+      display: flex; align-items: center; justify-content: center; font-size: 24px; font-weight: 800;
     }
     .thumb.active { border-color: #ffb3d4; box-shadow: 0 0 0 3px rgba(255, 179, 212, 0.48); }
     .thumb.filled { border: 2.5px solid #fff; background: #180e14; }
@@ -115,21 +115,22 @@
     .welcome-start:active:not(:disabled) { transform: translate(-50%, -50%) scale(0.96); }
     .secret-edit { position: absolute; bottom: 0; right: 0; z-index: 4; width: 84px; height: 84px; background: transparent; border: 0; }
 
+    /* Customer Frame Picker Screen (Appears right after Tap to Start if Event has >1 template) */
     .picker-overlay {
       position: fixed; inset: 0; z-index: 33;
-      background: radial-gradient(circle at top, rgba(64, 26, 46, 0.9), rgba(22, 10, 17, 0.96));
+      background: radial-gradient(circle at top, rgba(64, 26, 46, 0.92), rgba(22, 10, 17, 0.96));
       backdrop-filter: blur(18px); display: none; flex-direction: column; align-items: center; justify-content: center; padding: 24px;
     }
     .picker-grid {
-      display: flex; gap: 16px; overflow-x: auto; max-width: 92vw; padding: 14px 4px;
+      display: flex; gap: 18px; overflow-x: auto; max-width: 94vw; padding: 16px 6px;
     }
     .picker-card {
-      flex: 0 0 175px; background: rgba(255, 255, 255, 0.14); border: 2px solid rgba(255, 255, 255, 0.35);
-      border-radius: 20px; padding: 10px; text-align: center; cursor: pointer; transition: transform 0.15s, border-color 0.15s;
+      flex: 0 0 200px; background: rgba(255, 255, 255, 0.14); border: 2.5px solid rgba(255, 255, 255, 0.35);
+      border-radius: 22px; padding: 12px; text-align: center; cursor: pointer; transition: transform 0.15s, border-color 0.15s;
     }
-    .picker-card.selected { border-color: #ffb3d4; background: rgba(255, 179, 212, 0.26); transform: translateY(-4px); }
-    .picker-card img { width: 100%; aspect-ratio: 2 / 3; object-fit: cover; border-radius: 12px; background: #fff; }
-    .picker-card div { margin-top: 8px; font-size: 13px; font-weight: 700; }
+    .picker-card.selected { border-color: #ffb3d4; background: rgba(255, 179, 212, 0.28); transform: translateY(-6px); }
+    .picker-card img { width: 100%; height: 220px; object-fit: contain; border-radius: 12px; background: #fff; }
+    .picker-card div { margin-top: 10px; font-size: 14px; font-weight: 800; }
 
     .modal {
       position: fixed; inset: 0; z-index: 50; background: rgba(28, 12, 21, 0.65);
@@ -160,7 +161,7 @@
       backdrop-filter: blur(18px); display: none; align-items: center; justify-content: center; padding: 22px; gap: 28px; flex-wrap: wrap;
     }
     .result-photo {
-      max-height: 78dvh; max-width: min(50vw, 430px); border-radius: 16px; background: #fff;
+      max-height: 76dvh; max-width: min(55vw, 520px); border-radius: 16px; background: #fff;
       border: 3px solid rgba(255, 255, 255, 0.85); box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
     }
     .result-side {
@@ -235,12 +236,13 @@
     <div class="welcome-fallback" id="welcomeFallback">
       <div class="welcome-badge">Callas Studio</div>
       <h1 id="welcomeTitle">Photobooth</h1>
-      <p>3 poses · prints 2 strips (2R)</p>
+      <p>Strike a pose · 4R Instant Print</p>
     </div>
     <button class="welcome-start" id="welcomeBtn" disabled>Tap to Start</button>
     <button class="secret-edit" id="secretEdit" aria-label="Admin Settings"></button>
   </div>
 
+  <!-- Customer Frame Picker (Appears right after Tap to Start when Event has multiple templates) -->
   <div class="picker-overlay" id="pickerOverlay">
     <h2 style="margin:0 0 4px;font-size:24px;font-weight:800;">Choose Your Frame ✨</h2>
     <p style="margin:0 0 10px;color:#ffd6e9;font-size:14px;">Tap a frame design to begin your session</p>
@@ -374,7 +376,7 @@
       if (!('speechSynthesis' in window)) return false;
       try {
         window.speechSynthesis.cancel();
-        const words = { 3: 'Three!', 2: 'Two!', 1: 'One!' };
+        const words = { 6: 'Six!', 5: 'Five!', 4: 'Four!', 3: 'Three!', 2: 'Two!', 1: 'One!' };
         const utter = new SpeechSynthesisUtterance(words[num] || String(num));
         utter.lang = 'en-US';
         utter.pitch = 1.38;
@@ -452,10 +454,7 @@
     function hexToRgba(hex, alpha) {
       const clean = String(hex || '').replace('#', '').trim();
       if (clean.length !== 6) return `rgba(244, 167, 200, ${alpha})`;
-      const r = parseInt(clean.slice(0, 2), 16);
-      const g = parseInt(clean.slice(2, 4), 16);
-      const b = parseInt(clean.slice(4, 6), 16);
-      return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+      return `rgba(${parseInt(clean.slice(0, 2), 16)}, ${parseInt(clean.slice(2, 4), 16)}, ${parseInt(clean.slice(4, 6), 16)}, ${alpha})`;
     }
 
     async function refreshPairStatus() {
@@ -494,30 +493,39 @@
       const session = Array.isArray(cfg.sessions)
         ? cfg.sessions.find((s) => s.id === sessionId) || cfg.sessions[0]
         : null;
-      const targetTplId = overrideTplId || session?.templateId;
-      const tpl = Array.isArray(cfg.templates)
-        ? cfg.templates.find((t) => t.id === targetTplId) || cfg.templates[0]
-        : null;
+
+      // Get all templates enabled for this specific event
+      const allTpls = Array.isArray(cfg.templates) ? cfg.templates : [];
+      const allowedIds = Array.isArray(session?.templateIds) && session.templateIds.length
+        ? session.templateIds
+        : (session?.templateId ? [session.templateId] : allTpls.map((t) => t.id));
+
+      const availableTemplates = allTpls.filter((t) => allowedIds.includes(t.id));
+      const pool = availableTemplates.length ? availableTemplates : allTpls;
+
+      const targetTplId = overrideTplId || pool[0]?.id;
+      const tpl = pool.find((t) => t.id === targetTplId) || pool[0] || null;
+
+      const orientation = tpl?.orientation || cfg.orientation || 'landscape';
+      const isLandscape = orientation === 'landscape';
 
       return {
         sessionId: session?.id || 'default',
         eventName: session?.name || cfg.eventName || 'Photobooth',
         boothMode: (sessionId ? true : cfg.boothMode !== 'classic') ? 'welcome' : 'classic',
-        allowTemplatePick: Boolean(cfg.allowTemplatePick && Array.isArray(cfg.templates) && cfg.templates.length > 1),
-        templates: Array.isArray(cfg.templates) ? cfg.templates : [],
+        availableTemplates: pool,
         welcome: {
           imageUrl: '', imgFit: 'fill', imgX: 0, imgY: 0, imgScale: 1,
           btnText: 'Tap to Start', btnBg: '#f4a7c8', btnColor: '#22121a',
           btnX: 50, btnY: 78, btnScale: 1,
-          startSoundUrl: '', shutterSoundUrl: '', count3SoundUrl: '', count2SoundUrl: '', count1SoundUrl: '',
           ...(cfg.welcome || {}),
         },
         countdownSec: Math.max(3, Number(cfg.countdownSec) || 3),
-        canvas: cfg.canvas || { w: 1200, h: 1800 },
-        mirrorHalfToRight: cfg.mirrorHalfToRight !== false,
+        orientation,
+        canvas: { w: isLandscape ? 1800 : 1200, h: isLandscape ? 1200 : 1800 },
         templateId: tpl?.id || '',
         overlayUrl: tpl?.overlayUrl || cfg.overlayUrl,
-        slots: tpl?.slots || cfg.slots,
+        slots: tpl?.slots || cfg.slots || [],
       };
     }
 
@@ -639,9 +647,10 @@
       return true;
     }
 
-    async function compose4R(shots) {
-      const W = activeCfg.canvas.w || 1200;
-      const H = activeCfg.canvas.h || 1800;
+    // Composes every freeform slot using its assigned poseIndex!
+    async function compose4R(shotsByPoseMap) {
+      const W = activeCfg.canvas.w || 1800;
+      const H = activeCfg.canvas.h || 1200;
       const canvas = document.createElement('canvas');
       canvas.width = W;
       canvas.height = H;
@@ -649,13 +658,11 @@
       ctx.fillStyle = '#ffffff';
       ctx.fillRect(0, 0, W, H);
 
-      const offsets = activeCfg.mirrorHalfToRight ? [0, 600] : [0];
       activeCfg.slots.forEach((slot, i) => {
-        const shot = shots[i];
+        const poseIdx = typeof slot.poseIndex === 'number' ? slot.poseIndex : i;
+        const shot = shotsByPoseMap.get(poseIdx) || Array.from(shotsByPoseMap.values())[0];
         if (!shot) return;
-        offsets.forEach((ox) => {
-          drawCover(ctx, shot, slot.x + ox, slot.y, slot.w, slot.h, false);
-        });
+        drawCover(ctx, shot, slot.x, slot.y, slot.w, slot.h, false);
       });
 
       if (overlayImg) ctx.drawImage(overlayImg, 0, 0, W, H);
@@ -688,7 +695,6 @@
         correctLevel: QRCode.CorrectLevel.M,
       });
 
-      // Auto-backup ke Google Drive mengikut folder nama Event
       if (window.BOOTH_ENV.DRIVE_WEBHOOK_URL) {
         const reader = new FileReader();
         reader.onloadend = () => {
@@ -781,7 +787,7 @@
     };
 
     function openTemplatePicker() {
-      pickerGrid.innerHTML = activeCfg.templates.map((t) => `
+      pickerGrid.innerHTML = activeCfg.availableTemplates.map((t) => `
         <div class="picker-card ${t.id === activeCfg.templateId ? 'selected' : ''}" data-pick-tpl="${t.id}">
           <img src="${t.overlayUrl}" alt="${t.name}" />
           <div>${t.name}</div>
@@ -802,7 +808,7 @@
 
     async function handleStartClick() {
       playStartSound();
-      if (activeCfg?.allowTemplatePick) {
+      if (activeCfg?.availableTemplates?.length > 1) {
         openTemplatePicker();
       } else {
         await startSession();
@@ -811,10 +817,12 @@
 
     async function startSession() {
       if (!(await ensureCamera())) return;
-      if (!overlayImg && activeCfg.overlayUrl) overlayImg = await loadImage(activeCfg.overlayUrl);
+      if (activeCfg.overlayUrl) overlayImg = await loadImage(activeCfg.overlayUrl);
       const token = ++runToken;
-      const total = activeCfg.slots.length;
-      const shots = [];
+
+      // Determine unique poses required by the template's boxes (sorted e.g. [0, 1])
+      const uniquePoseList = Array.from(new Set(activeCfg.slots.map((s, i) => typeof s.poseIndex === 'number' ? s.poseIndex : i))).sort((a, b) => a - b);
+      const shotsByPoseMap = new Map();
 
       clearPreviewTimer();
       welcomeView.style.display = 'none';
@@ -824,12 +832,13 @@
       startBtn.style.display = 'none';
       cancelBtn.style.display = 'flex';
       stripEl.style.display = 'flex';
-      buildStrip(total);
+      buildStrip(uniquePoseList.length);
       setToast('');
 
       await sleep(700);
 
-      for (let i = 0; i < total; i++) {
+      for (let i = 0; i < uniquePoseList.length; i++) {
+        const poseIdx = uniquePoseList[i];
         stripEl.children[i]?.classList.add('active');
         const ok = await runCountdown(activeCfg.countdownSec, token);
         if (!ok) return;
@@ -837,7 +846,7 @@
         playShutterSound();
         flashEl.classList.add('on');
         const shot = grabShot();
-        shots.push(shot);
+        shotsByPoseMap.set(poseIdx, shot);
         fillThumb(i, shot);
         await sleep(160);
         flashEl.classList.remove('on');
@@ -849,7 +858,7 @@
       stripEl.style.display = 'none';
       setToast('Preparing 4R strip...');
 
-      finalBlob = await compose4R(shots);
+      finalBlob = await compose4R(shotsByPoseMap);
       currentPhotoId = `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
       if (resultImg.src) URL.revokeObjectURL(resultImg.src);
       resultImg.src = URL.createObjectURL(finalBlob);
