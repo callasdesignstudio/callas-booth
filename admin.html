@@ -49,13 +49,25 @@
     .brand { font-weight: 800; font-size: 17px; color: #fff; }
     .brand-sub { font-size: 12px; color: rgba(255, 255, 255, 0.85); margin-top: 2px; }
 
-    .nav {
-      text-align: left; background: transparent; color: rgba(255, 255, 255, 0.92);
-      border: 0; padding: 12px 14px; border-radius: 16px; font-size: 14px; font-weight: 700; cursor: pointer;
-      display: flex; align-items: center; gap: 10px;
+    button.nav {
+      width: 100%;
+      text-align: left;
+      justify-content: flex-start;
+      background: transparent;
+      color: rgba(255, 255, 255, 0.92);
+      border: 0;
+      box-shadow: none;
+      padding: 12px 16px;
+      border-radius: 16px;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 12px;
     }
-    .nav:hover { background: rgba(255, 255, 255, 0.16); }
-    .nav.active { background: #fff; color: var(--accent-dark); box-shadow: 0 10px 22px rgba(140, 35, 82, 0.2); }
+    button.nav:hover { background: rgba(255, 255, 255, 0.16); }
+    button.nav.active { background: #fff; color: var(--accent-dark); box-shadow: 0 10px 22px rgba(140, 35, 82, 0.2); }
 
     .spacer { flex: 1; }
     main { padding: 10px 14px 20px; width: 100%; overflow-x: hidden; }
@@ -156,6 +168,7 @@
     @media (max-width: 820px) {
       .app { grid-template-columns: 1fr; }
       aside { flex-direction: row; flex-wrap: wrap; }
+      button.nav { width: auto; }
       .profile-box { display: none; }
       .grid2 { grid-template-columns: 1fr; }
     }
@@ -182,15 +195,15 @@
     <div class="app">
       <aside>
         <div class="profile-box">
-          <div class="avatar-pill">🌸</div>
-          <div class="brand">Callas Studio</div>
+          <div class="avatar-pill">📸</div>
+          <div class="brand">Callas</div>
           <div class="brand-sub">Photobooth Control</div>
         </div>
 
         <button class="nav active" data-tab="ringkasan">🏠 Overview</button>
         <button class="nav" data-tab="print">🖨️ Print & Gallery</button>
         <button class="nav" data-tab="sesi">✨ Events</button>
-        <button class="nav" data-tab="template">🖼️ 4R Templates</button>
+        <button class="nav" data-tab="template">🖼️ Templates</button>
         <button class="nav" data-tab="welcome">🎀 Welcome Screen</button>
 
         <div class="spacer"></div>
@@ -729,7 +742,6 @@
       await refreshSoftcopyGallery();
     }
 
-    // Manual sync folder ke Google Apps Script (Auto-cipta folder Event)
     document.getElementById('gdriveBtn').onclick = async () => {
       const webhookUrl = window.BOOTH_ENV.DRIVE_WEBHOOK_URL;
       if (!webhookUrl) {
