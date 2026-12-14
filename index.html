@@ -115,7 +115,6 @@
     .welcome-start:active:not(:disabled) { transform: translate(-50%, -50%) scale(0.96); }
     .secret-edit { position: absolute; bottom: 0; right: 0; z-index: 4; width: 84px; height: 84px; background: transparent; border: 0; }
 
-    /* Optional Customer Frame Picker Modal */
     .picker-overlay {
       position: fixed; inset: 0; z-index: 33;
       background: radial-gradient(circle at top, rgba(64, 26, 46, 0.9), rgba(22, 10, 17, 0.96));
@@ -242,7 +241,6 @@
     <button class="secret-edit" id="secretEdit" aria-label="Admin Settings"></button>
   </div>
 
-  <!-- Customer Template Picker (when allowTemplatePick is enabled in Admin) -->
   <div class="picker-overlay" id="pickerOverlay">
     <h2 style="margin:0 0 4px;font-size:24px;font-weight:800;">Choose Your Frame ✨</h2>
     <p style="margin:0 0 10px;color:#ffd6e9;font-size:14px;">Tap a frame design to begin your session</p>
@@ -652,7 +650,6 @@
       ctx.fillRect(0, 0, W, H);
 
       const offsets = activeCfg.mirrorHalfToRight ? [0, 600] : [0];
-      // Draw photos first so transparent cut-out frame overlays cleanly on top
       activeCfg.slots.forEach((slot, i) => {
         const shot = shots[i];
         if (!shot) return;
@@ -690,6 +687,23 @@
         height: 152,
         correctLevel: QRCode.CorrectLevel.M,
       });
+
+      // Auto-backup ke Google Drive mengikut folder nama Event
+      if (window.BOOTH_ENV.DRIVE_WEBHOOK_URL) {
+        const reader = new FileReader();
+        reader.onloadend = () => {
+          fetch(window.BOOTH_ENV.DRIVE_WEBHOOK_URL, {
+            method: 'POST',
+            mode: 'no-cors',
+            body: JSON.stringify({
+              eventName: activeCfg?.eventName || 'General',
+              fileName: `${photoId}.jpg`,
+              imageBase64: reader.result
+            })
+          }).catch(() => {});
+        };
+        reader.readAsDataURL(blob);
+      }
     }
 
     function clearPreviewTimer() {
@@ -907,7 +921,6 @@
     cancelBtn.onclick = () => resetToIdle(true);
     retakeBtn.onclick = startSession;
 
-    // Inserts a unique row in `print_jobs` — impossible to print duplicate jobs!
     printBtn.onclick = async () => {
       if (!finalBlob) return;
       clearPreviewTimer();
