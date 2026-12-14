@@ -13,7 +13,7 @@
     :root {
       --bg-grad: linear-gradient(145deg, #fff5f9 0%, #fde8f2 45%, #f9edf7 100%);
       --sidebar-grad: linear-gradient(180deg, #f3a6c8 0%, #e484b1 100%);
-      --glass-bg: rgba(255, 255, 255, 0.76);
+      --glass-bg: rgba(255, 255, 255, 0.78);
       --glass-border: rgba(255, 255, 255, 0.92);
       --clay-shadow: 0 14px 32px rgba(190, 94, 140, 0.11), inset 0 2px 3px rgba(255, 255, 255, 0.9);
       --ink: #381b2a;
@@ -28,7 +28,7 @@
     .login-wrap { min-height: 100dvh; display: flex; align-items: center; justify-content: center; padding: 20px; }
     .shell { padding: 16px; min-height: 100dvh; display: flex; justify-content: center; }
     .app {
-      width: 100%; max-width: 1340px; min-height: calc(100dvh - 32px);
+      width: 100%; max-width: 1360px; min-height: calc(100dvh - 32px);
       display: grid; grid-template-columns: 248px 1fr; gap: 18px;
       background: rgba(255, 249, 252, 0.62); backdrop-filter: blur(22px);
       border: 2px solid var(--glass-border); border-radius: 34px; padding: 14px;
@@ -50,21 +50,11 @@
     .brand-sub { font-size: 12px; color: rgba(255, 255, 255, 0.85); margin-top: 2px; }
 
     button.nav {
-      width: 100%;
-      text-align: left;
-      justify-content: flex-start;
-      background: transparent;
-      color: rgba(255, 255, 255, 0.92);
-      border: 0;
-      box-shadow: none;
-      padding: 12px 16px;
-      border-radius: 16px;
-      font-size: 14px;
-      font-weight: 700;
-      cursor: pointer;
-      display: flex;
-      align-items: center;
-      gap: 12px;
+      width: 100%; text-align: left; justify-content: flex-start;
+      background: transparent; color: rgba(255, 255, 255, 0.92);
+      border: 0; box-shadow: none; padding: 12px 16px; border-radius: 16px;
+      font-size: 14px; font-weight: 700; cursor: pointer;
+      display: flex; align-items: center; gap: 12px;
     }
     button.nav:hover { background: rgba(255, 255, 255, 0.16); }
     button.nav.active { background: #fff; color: var(--accent-dark); box-shadow: 0 10px 22px rgba(140, 35, 82, 0.2); }
@@ -95,15 +85,15 @@
     .stat-num { font-size: 28px; font-weight: 800; color: #381b2a; margin-top: 4px; }
 
     .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
-    .grid2 { display: grid; grid-template-columns: 380px 1fr; gap: 18px; align-items: start; }
+    .grid2 { display: grid; grid-template-columns: 390px 1fr; gap: 18px; align-items: start; }
 
     label { display: block; font-size: 13px; font-weight: 700; margin: 11px 0 5px; color: #542d41; }
     input, select {
       width: 100%; padding: 9px 12px; border-radius: 13px;
       border: 1.5px solid #edd2e0; font-size: 13.5px; background: rgba(255, 255, 255, 0.94); color: var(--ink);
     }
-    input[type="color"] { height: 42px; padding: 4px; cursor: pointer; }
-    input[type="checkbox"] { width: auto; transform: scale(1.2); }
+    input[type="color"] { height: 40px; padding: 3px; cursor: pointer; }
+    input[type="checkbox"] { width: auto; transform: scale(1.2); cursor: pointer; }
 
     button, a.btn {
       padding: 10px 16px; border-radius: 14px; border: 1.5px solid rgba(255,255,255,0.55);
@@ -111,17 +101,17 @@
       background: linear-gradient(135deg, #ee7bb1, #d94e8f); color: #fff; text-decoration: none;
       display: inline-flex; align-items: center; justify-content: center; gap: 6px;
     }
-    button.alt, a.btn.alt { background: rgba(255, 255, 255, 0.9); color: #542d41; border: 1.5px solid #efd5e2; }
+    button.alt, a.btn.alt { background: rgba(255, 255, 255, 0.92); color: #542d41; border: 1.5px solid #efd5e2; }
     button.glass-white { background: rgba(255, 255, 255, 0.26); border: 1.5px solid rgba(255, 255, 255, 0.72); color: #fff; }
     button.danger { background: #ffe4e8; color: #b4233c; border: 1.5px solid #fecdd6; }
     button.active-pill { background: linear-gradient(135deg, #ee7bb1, #d94e8f); color: #fff; }
     button:disabled { opacity: 0.55; cursor: not-allowed; }
 
-    .item { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 0; border-top: 1px solid #f2dfe8; }
+    .item { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 14px 0; border-top: 1px solid #f2dfe8; }
     .item:first-child { border-top: 0; padding-top: 0; }
     .muted { font-size: 12px; color: var(--muted); font-weight: 500; }
 
-    /* Dynamic Stage for Portrait (400x600) & Landscape (600x400) */
+    /* Freeform Stage (Portrait 400x600 or Landscape 600x400 — No auto-mirror restriction!) */
     .stage {
       position: relative;
       width: 400px;
@@ -132,35 +122,37 @@
       touch-action: none;
       border: 2px solid #e7c8d8;
       border-radius: 14px;
-      transition: width 0.2s ease, height 0.2s ease;
     }
-    .stage.mirrored-guide::after {
-      content: ''; position: absolute; left: 50%; top: 0; bottom: 0;
-      border-left: 1.5px dashed rgba(217, 78, 143, 0.55); pointer-events: none; z-index: 6;
-    }
+    .stage.picking-color { cursor: crosshair !important; }
+    .stage.picking-color .slot { pointer-events: none; opacity: 0.35; }
     .stage img { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 2; }
     .slot {
       position: absolute; border: 2px dashed #d94e8f; background: rgba(217, 78, 143, 0.22);
-      cursor: move; display: flex; align-items: center; justify-content: center;
-      font-weight: 800; color: #8c2352; z-index: 5; font-size: 15px;
+      cursor: move; display: flex; flex-direction: column; align-items: center; justify-content: center;
+      font-weight: 800; color: #8c2352; z-index: 5; font-size: 14px; text-align: center;
     }
-    .slot.active { border-style: solid; background: rgba(217, 78, 143, 0.36); box-shadow: 0 0 0 2px #fff; }
+    .slot.active { border-style: solid; background: rgba(217, 78, 143, 0.36); box-shadow: 0 0 0 2px #fff; z-index: 6; }
+    .slot small { font-size: 10px; background: rgba(255,255,255,0.85); padding: 1px 6px; border-radius: 99px; margin-top: 2px; }
     .handle { position: absolute; right: -7px; bottom: -7px; width: 15px; height: 15px; background: #d94e8f; border: 2px solid #fff; border-radius: 50%; cursor: nwse-resize; }
 
-    /* Editable Coordinate Boxes */
     .coord-editor {
       margin-top: 12px; padding: 12px; border-radius: 16px;
       background: #fff0f7; border: 1.5px solid #efd5e2;
     }
-    .coord-grid {
-      display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 8px;
+    .coord-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 8px; }
+    .coord-field span { display: block; font-size: 11px; font-weight: 800; color: var(--accent-dark); margin-bottom: 3px; text-align: center; }
+    .coord-field input { padding: 7px 6px; text-align: center; font-weight: 700; font-size: 13px; border-radius: 10px; }
+
+    /* Event Multi-Template Checklist */
+    .tpl-checklist {
+      display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px;
     }
-    .coord-field span {
-      display: block; font-size: 11px; font-weight: 800; color: var(--accent-dark); margin-bottom: 3px; text-align: center;
+    .tpl-chip {
+      display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px;
+      border-radius: 999px; border: 1.5px solid #efd5e2; background: #fff;
+      font-size: 12.5px; font-weight: 700; cursor: pointer;
     }
-    .coord-field input {
-      padding: 7px 6px; text-align: center; font-weight: 700; font-size: 13px; border-radius: 10px;
-    }
+    .tpl-chip.checked { border-color: #d94e8f; background: #ffe8f3; color: var(--accent-dark); }
 
     .w-stage {
       position: relative; width: 100%; max-width: 640px; aspect-ratio: 4 / 3;
@@ -195,7 +187,7 @@
       display: flex; flex-direction: column; gap: 8px; box-shadow: 0 10px 24px rgba(173, 76, 122, 0.1);
     }
     .soft-card.picked { border-color: #d94e8f; background: #fff0f7; }
-    .soft-card img { width: 100%; aspect-ratio: 2 / 3; object-fit: cover; border-radius: 12px; background: #f6e4ed; }
+    .soft-card img { width: 100%; max-height: 260px; object-fit: contain; border-radius: 12px; background: #f6e4ed; }
     .status { font-size: 13px; color: var(--accent-dark); min-height: 20px; margin-bottom: 8px; font-weight: 700; }
 
     @media (max-width: 960px) { .stats { grid-template-columns: repeat(2, 1fr); } }
@@ -298,12 +290,11 @@
           </div>
 
           <div class="card">
-            <div style="font-weight:800;margin-bottom:4px;">Booth Screen & Customer Frame Picker</div>
-            <div class="muted" style="margin-bottom:12px;">Let customers choose their favorite 4R template on the iPad, or lock to the event's default frame.</div>
+            <div style="font-weight:800;margin-bottom:4px;">Booth Screen Mode</div>
+            <div class="muted" style="margin-bottom:12px;">Welcome Screen shows your poster & Tap to Start button first. If an event has more than 1 template assigned, customers can choose their favorite frame right after tapping Start!</div>
             <div class="row">
               <button class="alt" id="modeClassic">Classic Camera</button>
               <button class="alt" id="modeWelcome">Welcome Screen</button>
-              <button class="alt" id="togglePickerBtn">Customer Frame Picker: OFF</button>
             </div>
             <div class="muted" id="syncInfo" style="margin-top:10px;"></div>
           </div>
@@ -358,24 +349,26 @@
           <div class="soft-grid" id="softcopyGrid"></div>
         </section>
 
-        <!-- EVENTS -->
+        <!-- EVENTS (CHOOSE HOW MANY TEMPLATES & WHICH TEMPLATES PER EVENT) -->
         <section id="tab-sesi" style="display:none;">
           <h1>Events</h1>
-          <p class="sub">Each event gets its own iPad booth link, gallery folder, and automatic Google Drive folder.</p>
+          <p class="sub">Create an event and choose which 4R template(s) customers can select after tapping Start on the iPad.</p>
           <div class="card">
+            <label style="margin-top:0;">Event Name</label>
             <div class="row">
-              <input id="newSessionName" placeholder="e.g. MYY COLLECTORS MARKET 2.0" style="flex:2;min-width:220px;" />
-              <select id="newSessionTpl" style="flex:1;min-width:180px;"></select>
+              <input id="newSessionName" placeholder="e.g. LAND & SURVEY MIRI 80's NIGHT" style="flex:1;min-width:240px;" />
               <button id="createSessionBtn">+ Create Event</button>
             </div>
+            <label>Select Template(s) Available for This Event</label>
+            <div class="tpl-checklist" id="newSessionTplChecks"></div>
           </div>
           <div class="card" id="sessionList"></div>
         </section>
 
-        <!-- 4R TEMPLATES (PORTRAIT & LANDSCAPE + DYNAMIC SLOTS + EDITABLE COORDINATE BOXES) -->
+        <!-- 4R TEMPLATES (FREEFORM SLOTS + EYEDROPPER COLOR PICKER HOLE PUNCHER) -->
         <section id="tab-template" style="display:none;">
           <h1>4R Templates</h1>
-          <p class="sub">Supports Portrait (1200×1800) & Landscape (1800×1200), custom photo hole count (1–6), and exact coordinate boxes.</p>
+          <p class="sub">Place every photo box freely anywhere on the 4R canvas (top/bottom or left/right) and use the Color Picker to punch holes.</p>
 
           <div class="grid2">
             <div class="card">
@@ -398,23 +391,17 @@
                   </select>
                 </div>
                 <div style="flex:1;">
-                  <label>Photo Holes (Shots)</label>
-                  <select id="tplShotCount">
-                    <option value="1">1 Shot</option>
-                    <option value="2">2 Shots</option>
-                    <option value="3" selected>3 Shots</option>
-                    <option value="4">4 Shots</option>
-                    <option value="5">5 Shots</option>
-                    <option value="6">6 Shots</option>
+                  <label>Total Photo Boxes</label>
+                  <select id="tplSlotCount">
+                    <option value="1">1 Box</option>
+                    <option value="2">2 Boxes</option>
+                    <option value="3">3 Boxes</option>
+                    <option value="4" selected>4 Boxes</option>
+                    <option value="5">5 Boxes</option>
+                    <option value="6">6 Boxes</option>
+                    <option value="8">8 Boxes</option>
                   </select>
                 </div>
-              </div>
-
-              <div class="row" style="margin-top:10px;">
-                <label style="margin:0;display:flex;align-items:center;gap:8px;cursor:pointer;">
-                  <input type="checkbox" id="tplMirrorCheck" checked />
-                  <span>Duplicate Left Strip to Right (2R Twin Strips)</span>
-                </label>
               </div>
 
               <label>Countdown (seconds)</label>
@@ -423,36 +410,42 @@
               <label>Upload 4R PNG/JPG Frame</label>
               <input id="frameFile" type="file" accept="image/png,image/jpeg" />
 
-              <div style="margin-top:12px;padding:12px;border-radius:16px;background:#fff0f7;border:1px solid #efd5e2;">
-                <div style="font-weight:800;font-size:13px;color:var(--accent-dark);">✨ Auto Hole Puncher (Lubangi Frame)</div>
-                <div class="muted" style="margin:3px 0 8px;">If your frame has solid green, blue, or white photo boxes, align the slots and punch transparent holes!</div>
-                <div class="row">
-                  <select id="chromaColor" style="flex:1;">
-                    <option value="green">Green Box (#00FF00)</option>
-                    <option value="blue">Blue Box (#0000FF)</option>
-                    <option value="white">White Box (#FFFFFF)</option>
-                  </select>
-                  <button type="button" class="alt" id="punchHolesBtn">Cutout Holes</button>
+              <!-- Color Picker + Eyedropper Hole Puncher -->
+              <div style="margin-top:12px;padding:12px;border-radius:16px;background:#fff0f7;border:1.5px solid #efd5e2;">
+                <div style="font-weight:800;font-size:13px;color:var(--accent-dark);">✨ Color Picker Hole Puncher (Lubangi Frame)</div>
+                <div class="muted" style="margin:3px 0 8px;">Pick the box color on your frame (e.g. grey, green, white) or click <b>Pick from Frame</b>, then click <b>Cutout Holes</b>.</div>
+                <div class="row" style="gap:8px;">
+                  <input type="color" id="holeColorPicker" value="#d0d7de" style="width:54px;flex:0 0 54px;" title="Choose hole color" />
+                  <button type="button" class="alt" id="eyedropperBtn" style="flex:1;padding:9px 10px;font-size:12px;">🎯 Pick from Frame</button>
+                  <button type="button" id="punchHolesBtn" style="padding:9px 12px;font-size:12px;">Cutout Holes</button>
+                </div>
+                <div class="row" style="margin-top:8px;">
+                  <span class="muted">Color Tolerance: <b id="tolVal">35</b></span>
+                  <input type="range" id="holeTolerance" min="10" max="90" value="35" style="flex:1;padding:0;" />
                 </div>
               </div>
 
               <label>Saved 4R Frames</label>
               <div class="gallery" id="frameLibrary"></div>
 
-              <!-- Dynamic Shot Selector Buttons -->
-              <label>Select Photo Hole to Edit</label>
+              <!-- Dynamic Box Selector Buttons -->
+              <label>Select Box to Position / Resize</label>
               <div class="row" id="shotPickRow"></div>
 
-              <!-- Editable X, Y, W, H Boxes -->
+              <!-- Editable X, Y, W, H + Which Camera Pose to Put Inside -->
               <div class="coord-editor">
                 <div class="row" style="justify-content:space-between;">
-                  <strong style="font-size:13px;color:var(--accent-dark);" id="editingShotLabel">Editing Shot 1</strong>
-                  <div class="row" style="gap:6px;">
-                    <button class="alt" type="button" data-ratio="1.3333" style="padding:5px 9px;font-size:11px;">4:3</button>
-                    <button class="alt" type="button" data-ratio="1.5" style="padding:5px 9px;font-size:11px;">3:2</button>
-                    <button class="alt" type="button" data-ratio="1" style="padding:5px 9px;font-size:11px;">1:1</button>
+                  <strong style="font-size:13px;color:var(--accent-dark);" id="editingShotLabel">Editing Box 1</strong>
+                  <div class="row" style="gap:5px;">
+                    <button class="alt" type="button" data-ratio="1.3333" style="padding:4px 8px;font-size:11px;">4:3</button>
+                    <button class="alt" type="button" data-ratio="1.5" style="padding:4px 8px;font-size:11px;">3:2</button>
+                    <button class="alt" type="button" data-ratio="1" style="padding:4px 8px;font-size:11px;">1:1</button>
                   </div>
                 </div>
+
+                <label style="margin-top:8px;font-size:12px;">Camera Pose Assigned to This Box</label>
+                <select id="slotPoseSelect" style="padding:7px 10px;font-size:12.5px;"></select>
+
                 <div class="coord-grid">
                   <div class="coord-field">
                     <span>X (Left)</span>
@@ -477,8 +470,8 @@
             </div>
 
             <div class="card" style="display:flex;flex-direction:column;align-items:center;overflow-x:auto;">
-              <div class="muted" id="stageDimBadge" style="margin-bottom:8px;">Canvas: 1200 × 1800 px (Portrait 4R)</div>
-              <div class="stage mirrored-guide" id="stage">
+              <div class="muted" id="stageDimBadge" style="margin-bottom:8px;">Canvas: 1800 × 1200 px (Landscape 4R)</div>
+              <div class="stage" id="stage">
                 <img id="overlayPreview" crossorigin="anonymous" alt="" />
               </div>
             </div>
@@ -488,7 +481,7 @@
         <!-- WELCOME SCREEN -->
         <section id="tab-welcome" style="display:none;">
           <h1>Welcome Screen</h1>
-          <p class="sub">Drag the poster to adjust framing, drag the glass button, and customize booth sounds.</p>
+          <p class="sub">Drag the poster to adjust framing and drag the glass Tap to Start button.</p>
 
           <div class="grid2">
             <div class="card">
@@ -549,23 +542,27 @@
     const sb = supabase.createClient(window.BOOTH_ENV.SUPABASE_URL, window.BOOTH_ENV.SUPABASE_ANON_KEY);
     const SCALE = 3;
 
-    const defaultSlotsFor = (count = 3, orientation = 'portrait', mirror = true) => {
+    // Default freeform slots across full 4R canvas (supports top/bottom or left/right)
+    const defaultSlotsFor = (count = 4, orientation = 'landscape') => {
       const cw = orientation === 'landscape' ? 1800 : 1200;
       const ch = orientation === 'landscape' ? 1200 : 1800;
-      const maxW = mirror ? Math.floor(cw / 2) : cw;
-      const padX = 42;
-      const w = maxW - padX * 2;
-      const gap = 28;
-      const topMargin = 120;
-      const usableH = ch - topMargin - 140;
-      const h = Math.max(120, Math.min(Math.round(w * 0.75), Math.floor((usableH - gap * (count - 1)) / count)));
+      const cols = 2;
+      const rows = Math.max(1, Math.ceil(count / cols));
+      const padX = 60, padY = 60, gap = 40;
+      const w = Math.floor((cw - padX * 2 - gap * (cols - 1)) / cols);
+      const h = Math.floor((ch - padY * 2 - gap * (rows - 1)) / rows);
 
-      return Array.from({ length: count }, (_, i) => ({
-        x: padX,
-        y: topMargin + i * (h + gap),
-        w,
-        h
-      }));
+      return Array.from({ length: count }, (_, i) => {
+        const r = Math.floor(i / cols);
+        const c = i % cols;
+        return {
+          x: padX + c * (w + gap),
+          y: padY + r * (h + gap),
+          w,
+          h,
+          poseIndex: i % Math.max(1, Math.ceil(count / 2)) // e.g., 4 boxes default to Pose 1, 2, 1, 2
+        };
+      });
     };
 
     const defaultWelcome = () => ({
@@ -576,7 +573,6 @@
 
     let state = {
       boothMode: 'welcome',
-      allowTemplatePick: false,
       countdownSec: 3,
       welcome: defaultWelcome(),
       templates: [],
@@ -585,10 +581,12 @@
     let library = { frames: [], welcomes: [] };
     let activeTplId = '';
     let activeSlot = 0;
+    let isEyedropperActive = false;
     let previewStream = null;
     let activeAgent = null;
     let activeGalleryFolder = 'all';
     let lastLoadedPhotos = [];
+    const selectedNewSessionTpls = new Set();
     const selectedGalleryUrls = new Set();
     const sessionPrints = new Map();
 
@@ -598,9 +596,11 @@
     const getActiveTpl = () => {
       const t = state.templates.find((x) => x.id === activeTplId) || state.templates[0];
       if (t) {
-        if (!t.orientation) t.orientation = 'portrait';
-        if (typeof t.mirrorHalfToRight !== 'boolean') t.mirrorHalfToRight = true;
-        if (!Array.isArray(t.slots) || !t.slots.length) t.slots = defaultSlotsFor(3, t.orientation, t.mirrorHalfToRight);
+        if (!t.orientation) t.orientation = 'landscape';
+        if (!Array.isArray(t.slots) || !t.slots.length) t.slots = defaultSlotsFor(4, t.orientation);
+        t.slots.forEach((s, idx) => {
+          if (typeof s.poseIndex !== 'number') s.poseIndex = idx;
+        });
       }
       return t;
     };
@@ -884,10 +884,26 @@
       setStatus(`✓ Selesai sync ${sent} gambar ke folder Google Drive!`);
     };
 
-    document.getElementById('punchHolesBtn').onclick = async () => {
+    // Eyedropper: Click anywhere on the frame image in Stage to sample its exact RGB color!
+    document.getElementById('eyedropperBtn').onclick = () => {
       const tpl = getActiveTpl();
       if (!tpl || !tpl.overlayUrl) return setStatus('Upload a frame image first.');
-      setStatus('Punching transparent photo holes...');
+      isEyedropperActive = !isEyedropperActive;
+      const stage = document.getElementById('stage');
+      stage.classList.toggle('picking-color', isEyedropperActive);
+      document.getElementById('eyedropperBtn').classList.toggle('active-pill', isEyedropperActive);
+      setStatus(isEyedropperActive ? '🎯 Click directly on the colored photo box in the frame preview!' : '');
+    };
+
+    document.getElementById('stage').addEventListener('click', async (e) => {
+      if (!isEyedropperActive) return;
+      const tpl = getActiveTpl();
+      if (!tpl || !tpl.overlayUrl) return;
+
+      const stage = document.getElementById('stage');
+      const rect = stage.getBoundingClientRect();
+      const relX = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+      const relY = Math.max(0, Math.min(1, (e.clientY - rect.top) / rect.height));
 
       const isLandscape = tpl.orientation === 'landscape';
       const cw = isLandscape ? 1800 : 1200;
@@ -904,30 +920,61 @@
       const ctx = c.getContext('2d');
       ctx.drawImage(img, 0, 0, cw, ch);
 
-      const mode = document.getElementById('chromaColor').value;
-      const halfW = Math.floor(cw / 2);
-      const offsets = tpl.mirrorHalfToRight ? [0, halfW] : [0];
+      const px = ctx.getImageData(Math.floor(relX * (cw - 1)), Math.floor(relY * (ch - 1)), 1, 1).data;
+      const hex = '#' + [px[0], px[1], px[2]].map((v) => v.toString(16).padStart(2, '0')).join('');
+      document.getElementById('holeColorPicker').value = hex;
+
+      isEyedropperActive = false;
+      stage.classList.remove('picking-color');
+      document.getElementById('eyedropperBtn').classList.remove('active-pill');
+      setStatus(`✓ Picked color ${hex.toUpperCase()}! Now click "Cutout Holes".`);
+    });
+
+    document.getElementById('holeTolerance').oninput = (e) => {
+      document.getElementById('tolVal').textContent = e.target.value;
+    };
+
+    // Punch holes across ALL slots using the selected Color Picker hex + tolerance
+    document.getElementById('punchHolesBtn').onclick = async () => {
+      const tpl = getActiveTpl();
+      if (!tpl || !tpl.overlayUrl) return setStatus('Upload a frame image first.');
+      setStatus('Punching transparent holes...');
+
+      const isLandscape = tpl.orientation === 'landscape';
+      const cw = isLandscape ? 1800 : 1200;
+      const ch = isLandscape ? 1200 : 1800;
+
+      const hex = document.getElementById('holeColorPicker').value;
+      const tr = parseInt(hex.slice(1, 3), 16);
+      const tg = parseInt(hex.slice(3, 5), 16);
+      const tb = parseInt(hex.slice(5, 7), 16);
+      const tol = Number(document.getElementById('holeTolerance').value) || 35;
+
+      const img = new Image();
+      img.crossOrigin = 'anonymous';
+      img.src = tpl.overlayUrl + (tpl.overlayUrl.includes('?') ? '&' : '?') + 't=' + Date.now();
+      await new Promise((r, j) => { img.onload = r; img.onerror = j; });
+
+      const c = document.createElement('canvas');
+      c.width = cw;
+      c.height = ch;
+      const ctx = c.getContext('2d');
+      ctx.drawImage(img, 0, 0, cw, ch);
 
       tpl.slots.forEach((s) => {
-        offsets.forEach((ox) => {
-          const pad = 4;
-          const x = Math.max(0, s.x + ox - pad);
-          const y = Math.max(0, s.y - pad);
-          const w = Math.min(cw - x, s.w + pad * 2);
-          const h = Math.min(ch - y, s.h + pad * 2);
-          const imgData = ctx.getImageData(x, y, w, h);
-          const d = imgData.data;
+        const pad = 6;
+        const x = Math.max(0, s.x - pad);
+        const y = Math.max(0, s.y - pad);
+        const w = Math.min(cw - x, s.w + pad * 2);
+        const h = Math.min(ch - y, s.h + pad * 2);
+        const imgData = ctx.getImageData(x, y, w, h);
+        const d = imgData.data;
 
-          for (let i = 0; i < d.length; i += 4) {
-            const r = d[i], g = d[i + 1], b = d[i + 2];
-            const isTarget =
-              (mode === 'green' && g > 140 && g > r * 1.25 && g > b * 1.25) ||
-              (mode === 'blue' && b > 140 && b > r * 1.25 && b > g * 1.25) ||
-              (mode === 'white' && r > 225 && g > 225 && b > 225);
-            if (isTarget) d[i + 3] = 0;
-          }
-          ctx.putImageData(imgData, x, y);
-        });
+        for (let i = 0; i < d.length; i += 4) {
+          const dist = Math.hypot(d[i] - tr, d[i + 1] - tg, d[i + 2] - tb);
+          if (dist <= tol) d[i + 3] = 0;
+        }
+        ctx.putImageData(imgData, x, y);
       });
 
       const blob = await new Promise((r) => c.toBlob(r, 'image/png'));
@@ -1005,21 +1052,19 @@
     }
 
     async function persistCloud(msg = 'Saved to cloud.') {
-      const tpl = getActiveTpl() || { overlayUrl: '', orientation: 'portrait', mirrorHalfToRight: true, slots: defaultSlotsFor(), name: 'Event' };
+      const tpl = getActiveTpl() || { overlayUrl: '', orientation: 'landscape', slots: defaultSlotsFor(), name: 'Event' };
       const activeSession = state.sessions[0];
-      const activeSessionTpl = state.templates.find((t) => t.id === activeSession?.templateId) || tpl;
+      const activeSessionTpl = state.templates.find((t) => t.id === (activeSession?.templateIds?.[0] || activeSession?.templateId)) || tpl;
       const isLandscape = activeSessionTpl.orientation === 'landscape';
 
       const payload = {
         eventName: activeSession?.name || activeSessionTpl.name || 'Event',
         boothMode: state.boothMode,
-        allowTemplatePick: state.allowTemplatePick,
         welcome: state.welcome,
         countdownSec: Math.max(3, Math.min(10, Number(state.countdownSec) || 3)),
-        shots: activeSessionTpl.slots.length,
         canvas: { w: isLandscape ? 1800 : 1200, h: isLandscape ? 1200 : 1800 },
-        orientation: activeSessionTpl.orientation || 'portrait',
-        mirrorHalfToRight: activeSessionTpl.mirrorHalfToRight !== false,
+        orientation: activeSessionTpl.orientation || 'landscape',
+        mirrorHalfToRight: false,
         overlayUrl: activeSessionTpl.overlayUrl,
         slots: activeSessionTpl.slots,
         templates: state.templates,
@@ -1043,7 +1088,6 @@
       if (res.ok) {
         const cfg = await res.json();
         state.boothMode = cfg.boothMode === 'classic' ? 'classic' : 'welcome';
-        state.allowTemplatePick = Boolean(cfg.allowTemplatePick);
         state.countdownSec = Number(cfg.countdownSec) || 3;
         state.welcome = { ...defaultWelcome(), ...(cfg.welcome || {}) };
         if (Array.isArray(cfg.templates) && cfg.templates.length) state.templates = cfg.templates;
@@ -1053,10 +1097,9 @@
         state.templates = [{
           id: uid('tpl'),
           name: 'Frame 4R',
-          orientation: 'portrait',
-          mirrorHalfToRight: true,
+          orientation: 'landscape',
           overlayUrl: '',
-          slots: defaultSlotsFor(3, 'portrait', true)
+          slots: defaultSlotsFor(4, 'landscape')
         }];
       }
       if (!activeTplId || !state.templates.some((t) => t.id === activeTplId)) {
@@ -1104,16 +1147,22 @@
       const s = tpl.slots[activeSlot];
       if (!s) return;
 
-      document.getElementById('editingShotLabel').textContent = `Editing Shot ${activeSlot + 1} of ${tpl.slots.length}`;
+      document.getElementById('editingShotLabel').textContent = `Editing Box ${activeSlot + 1} of ${tpl.slots.length}`;
       document.getElementById('slotInputX').value = s.x;
       document.getElementById('slotInputY').value = s.y;
       document.getElementById('slotInputW').value = s.w;
       document.getElementById('slotInputH').value = s.h;
 
+      // Pose dropdown (allows repeating Pose 1 in two boxes, Pose 2 in two boxes!)
+      const poseSel = document.getElementById('slotPoseSelect');
+      poseSel.innerHTML = Array.from({ length: tpl.slots.length }, (_, pIdx) => `
+        <option value="${pIdx}" ${s.poseIndex === pIdx ? 'selected' : ''}>Camera Pose #${pIdx + 1}</option>
+      `).join('');
+
       const pickRow = document.getElementById('shotPickRow');
-      pickRow.innerHTML = tpl.slots.map((_, idx) => `
-        <button type="button" class="alt ${idx === activeSlot ? 'active-pill' : ''}" data-pick="${idx}" style="padding:7px 12px;font-size:12.5px;">
-          Shot ${idx + 1}
+      pickRow.innerHTML = tpl.slots.map((slotItem, idx) => `
+        <button type="button" class="alt ${idx === activeSlot ? 'active-pill' : ''}" data-pick="${idx}" style="padding:6px 11px;font-size:12px;">
+          Box ${idx + 1} (Pose ${(slotItem.poseIndex ?? idx) + 1})
         </button>
       `).join('');
 
@@ -1134,77 +1183,72 @@
       const isLandscape = tpl.orientation === 'landscape';
       const cw = isLandscape ? 1800 : 1200;
       const ch = isLandscape ? 1200 : 1800;
-      const halfW = Math.floor(cw / 2);
-      const mirror = tpl.mirrorHalfToRight !== false;
-      const maxSlotBoundW = mirror ? halfW : cw;
 
-      // Resize stage preview proportionally (1200x1800 -> 400x600 | 1800x1200 -> 600x400)
       stage.style.width = (cw / SCALE) + 'px';
       stage.style.height = (ch / SCALE) + 'px';
-      stage.classList.toggle('mirrored-guide', mirror);
+
+      const uniquePoses = new Set(tpl.slots.map((s, i) => s.poseIndex ?? i)).size;
       document.getElementById('stageDimBadge').textContent =
-        `Canvas: ${cw} × ${ch} px (${isLandscape ? 'Landscape 4R' : 'Portrait 4R'}) · ${tpl.slots.length} Photo Hole(s)`;
+        `Canvas: ${cw} × ${ch} px (${isLandscape ? 'Landscape 4R' : 'Portrait 4R'}) · ${tpl.slots.length} Boxes (${uniquePoses} Camera Pose${uniquePoses > 1 ? 's' : ''})`;
 
       overlayPreview.src = tpl.overlayUrl || '';
       overlayPreview.style.display = tpl.overlayUrl ? 'block' : 'none';
       stage.querySelectorAll('.slot').forEach((el) => el.remove());
 
-      const offsets = mirror ? [0, halfW] : [0];
-
       tpl.slots.forEach((s, i) => {
-        offsets.forEach((offsetX, copyIdx) => {
-          const box = document.createElement('div');
-          box.className = 'slot' + (i === activeSlot ? ' active' : '');
-          box.style.left = ((s.x + offsetX) / SCALE) + 'px';
-          box.style.top = (s.y / SCALE) + 'px';
-          box.style.width = (s.w / SCALE) + 'px';
-          box.style.height = (s.h / SCALE) + 'px';
-          box.textContent = i + 1;
+        const box = document.createElement('div');
+        box.className = 'slot' + (i === activeSlot ? ' active' : '');
+        box.style.left = (s.x / SCALE) + 'px';
+        box.style.top = (s.y / SCALE) + 'px';
+        box.style.width = (s.w / SCALE) + 'px';
+        box.style.height = (s.h / SCALE) + 'px';
+        box.innerHTML = `<span>Box ${i + 1}</span><small>Pose #${(s.poseIndex ?? i) + 1}</small>`;
 
-          if (copyIdx === 0) {
-            const handle = document.createElement('div');
-            handle.className = 'handle';
-            box.appendChild(handle);
+        const handle = document.createElement('div');
+        handle.className = 'handle';
+        box.appendChild(handle);
 
-            box.addEventListener('pointerdown', (e) => {
-              activeSlot = i;
-              const mode = e.target === handle ? 'resize' : 'move';
-              const startX = e.clientX, startY = e.clientY;
-              const orig = { ...tpl.slots[i] };
-              e.preventDefault();
-              renderSlots();
+        box.addEventListener('pointerdown', (e) => {
+          activeSlot = i;
+          const mode = e.target === handle ? 'resize' : 'move';
+          const startX = e.clientX, startY = e.clientY;
+          const orig = { ...tpl.slots[i] };
+          e.preventDefault();
+          renderSlots();
 
-              const onMove = (ev) => {
-                const dx = (ev.clientX - startX) * SCALE;
-                const dy = (ev.clientY - startY) * SCALE;
-                if (mode === 'move') {
-                  tpl.slots[i].x = Math.max(0, Math.min(maxSlotBoundW - orig.w, Math.round(orig.x + dx)));
-                  tpl.slots[i].y = Math.max(0, Math.min(ch - orig.h, Math.round(orig.y + dy)));
-                } else {
-                  tpl.slots[i].w = Math.max(80, Math.min(maxSlotBoundW - orig.x, Math.round(orig.w + dx)));
-                  tpl.slots[i].h = Math.max(80, Math.min(ch - orig.y, Math.round(orig.h + dy)));
-                }
-                renderSlots();
-              };
-              const onUp = () => {
-                window.removeEventListener('pointermove', onMove);
-                window.removeEventListener('pointerup', onUp);
-              };
-              window.addEventListener('pointermove', onMove);
-              window.addEventListener('pointerup', onUp);
-            });
-          } else {
-            box.style.pointerEvents = 'none';
-            box.style.opacity = '0.55';
-          }
-          stage.insertBefore(box, overlayPreview);
+          const onMove = (ev) => {
+            const dx = (ev.clientX - startX) * SCALE;
+            const dy = (ev.clientY - startY) * SCALE;
+            if (mode === 'move') {
+              tpl.slots[i].x = Math.max(0, Math.min(cw - orig.w, Math.round(orig.x + dx)));
+              tpl.slots[i].y = Math.max(0, Math.min(ch - orig.h, Math.round(orig.y + dy)));
+            } else {
+              tpl.slots[i].w = Math.max(80, Math.min(cw - orig.x, Math.round(orig.w + dx)));
+              tpl.slots[i].h = Math.max(80, Math.min(ch - orig.y, Math.round(orig.h + dy)));
+            }
+            renderSlots();
+          };
+          const onUp = () => {
+            window.removeEventListener('pointermove', onMove);
+            window.removeEventListener('pointerup', onUp);
+          };
+          window.addEventListener('pointermove', onMove);
+          window.addEventListener('pointerup', onUp);
         });
+
+        stage.insertBefore(box, overlayPreview);
       });
 
       syncCoordinateInputs(tpl);
     }
 
-    // Wire direct manual input boxes (X, Y, W, H)
+    document.getElementById('slotPoseSelect').onchange = (e) => {
+      const tpl = getActiveTpl();
+      if (!tpl || !tpl.slots[activeSlot]) return;
+      tpl.slots[activeSlot].poseIndex = Number(e.target.value);
+      renderSlots();
+    };
+
     ['X', 'Y', 'W', 'H'].forEach((axis) => {
       document.getElementById(`slotInput${axis}`).oninput = (e) => {
         const tpl = getActiveTpl();
@@ -1215,20 +1259,64 @@
       };
     });
 
+    function getSessionTplIds(s) {
+      if (Array.isArray(s.templateIds) && s.templateIds.length) return s.templateIds;
+      if (s.templateId) return [s.templateId];
+      return state.templates[0] ? [state.templates[0].id] : [];
+    }
+
+    function renderNewSessionChecks() {
+      const box = document.getElementById('newSessionTplChecks');
+      if (!selectedNewSessionTpls.size && state.templates[0]) {
+        selectedNewSessionTpls.add(state.templates[0].id);
+      }
+      box.innerHTML = state.templates.map((t) => {
+        const checked = selectedNewSessionTpls.has(t.id);
+        return `
+          <label class="tpl-chip ${checked ? 'checked' : ''}">
+            <input type="checkbox" data-new-ses-tpl="${t.id}" ${checked ? 'checked' : ''} />
+            <span>${t.name}</span>
+          </label>
+        `;
+      }).join('');
+
+      box.querySelectorAll('[data-new-ses-tpl]').forEach((cb) => {
+        cb.onchange = () => {
+          if (cb.checked) selectedNewSessionTpls.add(cb.dataset.newSesTpl);
+          else if (selectedNewSessionTpls.size > 1) selectedNewSessionTpls.delete(cb.dataset.newSesTpl);
+          else cb.checked = true;
+          renderNewSessionChecks();
+        };
+      });
+    }
+
     function sessionRowHtml(s) {
-      const tpl = state.templates.find((t) => t.id === s.templateId);
+      const assignedIds = getSessionTplIds(s);
+      const chips = state.templates.map((t) => {
+        const isOn = assignedIds.includes(t.id);
+        return `
+          <label class="tpl-chip ${isOn ? 'checked' : ''}" style="padding:4px 10px;font-size:11.5px;">
+            <input type="checkbox" data-toggle-ses="${s.id}" data-toggle-tpl="${t.id}" ${isOn ? 'checked' : ''} />
+            <span>${t.name}</span>
+          </label>
+        `;
+      }).join('');
+
       return `
-        <div class="item">
-          <div>
-            <strong>${s.name}</strong>
-            <div class="muted">${s.id} · ${tpl ? `${tpl.name} (${tpl.slots?.length || 3} shots)` : 'No template'}</div>
+        <div class="item" style="flex-direction:column;align-items:stretch;">
+          <div class="row" style="justify-content:space-between;">
+            <div>
+              <strong>${s.name}</strong>
+              <div class="muted">${s.id} · ${assignedIds.length} template(s) enabled for customers</div>
+            </div>
+            <div class="row">
+              <button class="alt" type="button" data-open-gal="${s.id}">Gallery</button>
+              <button class="alt" type="button" data-copy="${s.id}">Copy Link</button>
+              <a class="btn alt" href="${boothUrl(s.id)}" target="_blank">Open Booth</a>
+              <button class="danger" type="button" data-del="${s.id}">Delete</button>
+            </div>
           </div>
-          <div class="row">
-            <button class="alt" type="button" data-open-gal="${s.id}">Gallery</button>
-            <button class="alt" type="button" data-copy="${s.id}">Copy Link</button>
-            <a class="btn alt" href="${boothUrl(s.id)}" target="_blank">Open Booth</a>
-            <button class="danger" type="button" data-del="${s.id}">Delete</button>
-          </div>
+          <div class="tpl-checklist">${chips}</div>
         </div>
       `;
     }
@@ -1237,18 +1325,30 @@
       root.querySelectorAll('[data-open-gal]').forEach((b) => { b.onclick = () => { activeGalleryFolder = b.dataset.openGal; showTab('print'); }; });
       root.querySelectorAll('[data-copy]').forEach((b) => { b.onclick = async () => { await navigator.clipboard.writeText(boothUrl(b.dataset.copy)); setStatus('Booth link copied.'); }; });
       root.querySelectorAll('[data-del]').forEach((b) => { b.onclick = () => { state.sessions = state.sessions.filter((x) => x.id !== b.dataset.del); persistCloud('Event deleted.'); }; });
+      root.querySelectorAll('[data-toggle-ses]').forEach((cb) => {
+        cb.onchange = () => {
+          const ses = state.sessions.find((x) => x.id === cb.dataset.toggleSes);
+          if (!ses) return;
+          const set = new Set(getSessionTplIds(ses));
+          if (cb.checked) set.add(cb.dataset.toggleTpl);
+          else if (set.size > 1) set.delete(cb.dataset.toggleTpl);
+          else { cb.checked = true; return; }
+          ses.templateIds = Array.from(set);
+          ses.templateId = ses.templateIds[0];
+          persistCloud(`Updated templates for ${ses.name}.`);
+        };
+      });
     }
 
     function renderAll() {
       document.getElementById('modeClassic').classList.toggle('active-pill', state.boothMode === 'classic');
       document.getElementById('modeWelcome').classList.toggle('active-pill', state.boothMode === 'welcome');
-      const pickerBtn = document.getElementById('togglePickerBtn');
-      pickerBtn.textContent = `Customer Frame Picker: ${state.allowTemplatePick ? 'ON' : 'OFF'}`;
-      pickerBtn.classList.toggle('active-pill', state.allowTemplatePick);
 
       document.getElementById('statSessions').textContent = state.sessions.length;
       document.getElementById('statTemplates').textContent = state.templates.length;
       document.getElementById('countdownSec').value = state.countdownSec;
+
+      renderNewSessionChecks();
 
       const recentEl = document.getElementById('recentSessions');
       recentEl.innerHTML = state.sessions.slice(0, 3).map(sessionRowHtml).join('') || '<div class="muted">No events created yet.</div>';
@@ -1259,16 +1359,14 @@
       wireSessionActions(listEl);
 
       const tplOptions = state.templates.map((t) => `<option value="${t.id}">${t.name}</option>`).join('');
-      document.getElementById('newSessionTpl').innerHTML = tplOptions;
       document.getElementById('tplSelect').innerHTML = tplOptions;
       document.getElementById('tplSelect').value = activeTplId;
 
       const tpl = getActiveTpl();
       if (tpl) {
         document.getElementById('tplName').value = tpl.name;
-        document.getElementById('tplOrientation').value = tpl.orientation || 'portrait';
+        document.getElementById('tplOrientation').value = tpl.orientation || 'landscape';
         document.getElementById('tplShotCount').value = String(tpl.slots.length);
-        document.getElementById('tplMirrorCheck').checked = tpl.mirrorHalfToRight !== false;
       }
       renderSlots();
       renderWelcome();
@@ -1320,14 +1418,21 @@
 
     document.getElementById('modeClassic').onclick = () => { state.boothMode = 'classic'; persistCloud('Mode: Classic Camera.'); };
     document.getElementById('modeWelcome').onclick = () => { state.boothMode = 'welcome'; persistCloud('Mode: Welcome Screen.'); };
-    document.getElementById('togglePickerBtn').onclick = () => { state.allowTemplatePick = !state.allowTemplatePick; persistCloud('Updated Frame Picker setting.'); };
     document.getElementById('syncBtn').onclick = loadCloud;
 
     document.getElementById('createSessionBtn').onclick = () => {
       const name = document.getElementById('newSessionName').value.trim();
       if (!name) return setStatus('Please enter an event name first.');
-      const templateId = document.getElementById('newSessionTpl').value;
-      state.sessions.unshift({ id: uid('ses'), name, templateId, createdAt: new Date().toISOString() });
+      const templateIds = selectedNewSessionTpls.size
+        ? Array.from(selectedNewSessionTpls)
+        : [state.templates[0].id];
+      state.sessions.unshift({
+        id: uid('ses'),
+        name,
+        templateId: templateIds[0],
+        templateIds,
+        createdAt: new Date().toISOString()
+      });
       document.getElementById('newSessionName').value = '';
       persistCloud('Event created.');
     };
@@ -1338,7 +1443,7 @@
       const tpl = getActiveTpl();
       if (!tpl) return;
       tpl.orientation = e.target.value;
-      tpl.slots = defaultSlotsFor(tpl.slots.length, tpl.orientation, tpl.mirrorHalfToRight);
+      tpl.slots = defaultSlotsFor(tpl.slots.length, tpl.orientation);
       activeSlot = 0;
       renderSlots();
     };
@@ -1346,17 +1451,8 @@
     document.getElementById('tplShotCount').onchange = (e) => {
       const tpl = getActiveTpl();
       if (!tpl) return;
-      const count = Math.max(1, Math.min(6, Number(e.target.value) || 3));
-      tpl.slots = defaultSlotsFor(count, tpl.orientation, tpl.mirrorHalfToRight);
-      activeSlot = 0;
-      renderSlots();
-    };
-
-    document.getElementById('tplMirrorCheck').onchange = (e) => {
-      const tpl = getActiveTpl();
-      if (!tpl) return;
-      tpl.mirrorHalfToRight = e.target.checked;
-      tpl.slots = defaultSlotsFor(tpl.slots.length, tpl.orientation, tpl.mirrorHalfToRight);
+      const count = Math.max(1, Math.min(8, Number(e.target.value) || 4));
+      tpl.slots = defaultSlotsFor(count, tpl.orientation);
       activeSlot = 0;
       renderSlots();
     };
@@ -1365,10 +1461,9 @@
       const t = {
         id: uid('tpl'),
         name: `Frame ${state.templates.length + 1}`,
-        orientation: 'portrait',
-        mirrorHalfToRight: true,
+        orientation: 'landscape',
         overlayUrl: '',
-        slots: defaultSlotsFor(3, 'portrait', true)
+        slots: defaultSlotsFor(4, 'landscape')
       };
       state.templates.push(t);
       activeTplId = t.id;
@@ -1392,7 +1487,6 @@
       if (!file || !tpl) return;
       setStatus('Uploading 4R frame...');
 
-      // Auto-detect image orientation (landscape vs portrait)
       const tempUrl = URL.createObjectURL(file);
       const probe = new Image();
       probe.src = tempUrl;
@@ -1401,7 +1495,7 @@
         const detectedOrient = probe.naturalWidth > probe.naturalHeight ? 'landscape' : 'portrait';
         if (tpl.orientation !== detectedOrient) {
           tpl.orientation = detectedOrient;
-          tpl.slots = defaultSlotsFor(tpl.slots.length, tpl.orientation, tpl.mirrorHalfToRight);
+          tpl.slots = defaultSlotsFor(tpl.slots.length, tpl.orientation);
           document.getElementById('tplOrientation').value = detectedOrient;
         }
       }
