@@ -1,0 +1,947 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>Callas Photobooth</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet" />
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
+  <script src="./config.js"></script>
+  <style>
+    * { box-sizing: border-box; font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif; -webkit-tap-highlight-color: transparent; user-select: none; }
+    html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background: #180e14; color: #fff; }
+
+    .stage { position: fixed; inset: 0; width: 100vw; height: 100dvh; background: #180e14; overflow: hidden; }
+    video { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform 0.2s ease; }
+    video.mirrored { transform: scaleX(-1); }
+
+    .glass-btn {
+      background: linear-gradient(135deg, rgba(255, 224, 238, 0.45), rgba(244, 152, 194, 0.32));
+      backdrop-filter: blur(18px) saturate(160%);
+      -webkit-backdrop-filter: blur(18px) saturate(160%);
+      border: 1.5px solid rgba(255, 255, 255, 0.65);
+      box-shadow: 0 12px 32px rgba(140, 35, 82, 0.28), inset 0 2px 4px rgba(255, 255, 255, 0.72);
+      color: #fff;
+      text-shadow: 0 1px 8px rgba(92, 20, 54, 0.45);
+      transition: transform 0.16s ease;
+    }
+    .glass-btn:active:not(:disabled) { transform: scale(0.96); }
+
+    .top-controls {
+      position: fixed; top: max(16px, env(safe-area-inset-top)); left: max(16px, env(safe-area-inset-left)); right: max(16px, env(safe-area-inset-right));
+      z-index: 34; display: flex; justify-content: space-between; align-items: center; pointer-events: none;
+    }
+    .top-controls > * { pointer-events: auto; }
+
+    .pill-btn {
+      padding: 8px 15px; border-radius: 999px;
+      border: 1px solid rgba(255, 255, 255, 0.45);
+      background: rgba(45, 20, 34, 0.48); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+      color: #ffeaf4; font-size: 12px; font-weight: 700; cursor: pointer;
+    }
+    .pill-btn.ok { border-color: rgba(167, 243, 208, 0.75); background: rgba(20, 83, 45, 0.55); color: #d1fae5; }
+
+    .close-btn {
+      width: 46px; height: 46px; border-radius: 50%;
+      background: rgba(255, 235, 244, 0.24); backdrop-filter: blur(14px);
+      border: 1.5px solid rgba(255, 255, 255, 0.5);
+      color: #fff; font-size: 20px; font-weight: 700;
+      display: none; align-items: center; justify-content: center; cursor: pointer;
+    }
+
+    .ring-wrap {
+      position: fixed; left: 50%; top: 45%; transform: translate(-50%, -50%);
+      z-index: 15; width: 192px; height: 192px; display: none;
+      align-items: center; justify-content: center; pointer-events: none;
+    }
+    .ring-wrap svg { position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(-90deg); }
+    .ring-bg { fill: rgba(44, 20, 34, 0.46); stroke: rgba(255, 214, 232, 0.32); stroke-width: 7; }
+    .ring-prog { fill: none; stroke: #ffb3d4; stroke-width: 7; stroke-linecap: round; }
+    .ring-num { position: relative; font-size: 84px; font-weight: 800; color: #fff; text-shadow: 0 4px 18px rgba(219, 102, 156, 0.65); line-height: 1; }
+
+    .flash { position: fixed; inset: 0; z-index: 25; background: #fff7fb; opacity: 0; pointer-events: none; transition: opacity 0.2s; }
+    .flash.on { opacity: 0.94; transition: none; }
+
+    .tap-start {
+      position: fixed; left: 50%; bottom: max(38px, env(safe-area-inset-bottom)); transform: translateX(-50%);
+      z-index: 18; padding: 18px 46px; border-radius: 999px;
+      font-size: 20px; font-weight: 800; cursor: pointer; display: none;
+    }
+    .tap-start:active:not(:disabled) { transform: translateX(-50%) scale(0.96); }
+
+    .strip {
+      position: fixed; left: 50%; bottom: max(22px, env(safe-area-inset-bottom)); transform: translateX(-50%);
+      z-index: 18; display: none; gap: 12px; padding: 10px 14px; border-radius: 20px;
+      background: rgba(255, 232, 243, 0.22); backdrop-filter: blur(14px);
+      border: 1px solid rgba(255, 255, 255, 0.42);
+    }
+    .thumb {
+      width: min(21vw, 140px); aspect-ratio: 1 / 1; position: relative; overflow: hidden;
+      background: rgba(255, 235, 245, 0.22); border: 1.5px solid rgba(255, 255, 255, 0.45); border-radius: 12px;
+      display: flex; align-items: center; justify-content: center; font-size: 26px; font-weight: 800;
+    }
+    .thumb.active { border-color: #ffb3d4; box-shadow: 0 0 0 3px rgba(255, 179, 212, 0.48); }
+    .thumb.filled { border: 2.5px solid #fff; background: #180e14; }
+    .thumb img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+
+    .welcome { position: fixed; inset: 0; z-index: 30; background: transparent; display: block; overflow: hidden; }
+    .welcome-bg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: fill; pointer-events: none; display: none; transform-origin: center center; }
+    .welcome-fallback {
+      position: relative; z-index: 1; height: 100%;
+      display: flex; flex-direction: column; align-items: center; justify-content: flex-start;
+      text-align: center; padding: max(56px, env(safe-area-inset-top)) 24px 0;
+    }
+    .welcome-badge {
+      padding: 6px 16px; border-radius: 999px; margin-bottom: 12px;
+      background: rgba(255, 232, 243, 0.28); backdrop-filter: blur(12px);
+      border: 1px solid rgba(255, 255, 255, 0.55);
+      font-size: 12px; font-weight: 700; letter-spacing: 0.8px; text-transform: uppercase;
+    }
+    .welcome-fallback h1 { margin: 0 0 6px; font-size: clamp(30px, 5vw, 48px); font-weight: 800; text-shadow: 0 4px 20px rgba(74, 18, 45, 0.55); }
+    .welcome-fallback p { margin: 0; color: #ffeaf4; font-size: 16px; font-weight: 600; }
+    .welcome-start {
+      position: absolute; z-index: 3; left: 50%; top: 78%; transform: translate(-50%, -50%);
+      height: 60px; font-size: 20px; border-radius: 999px; font-weight: 800; cursor: pointer;
+      padding: 0 36px; white-space: nowrap;
+      backdrop-filter: blur(18px) saturate(160%); -webkit-backdrop-filter: blur(18px) saturate(160%);
+      border: 1.5px solid rgba(255, 255, 255, 0.68);
+      box-shadow: 0 14px 34px rgba(140, 35, 82, 0.32), inset 0 2px 4px rgba(255, 255, 255, 0.78);
+    }
+    .welcome-start:active:not(:disabled) { transform: translate(-50%, -50%) scale(0.96); }
+    .secret-edit { position: absolute; bottom: 0; right: 0; z-index: 4; width: 84px; height: 84px; background: transparent; border: 0; }
+
+    /* Optional Customer Frame Picker Modal */
+    .picker-overlay {
+      position: fixed; inset: 0; z-index: 33;
+      background: radial-gradient(circle at top, rgba(64, 26, 46, 0.9), rgba(22, 10, 17, 0.96));
+      backdrop-filter: blur(18px); display: none; flex-direction: column; align-items: center; justify-content: center; padding: 24px;
+    }
+    .picker-grid {
+      display: flex; gap: 16px; overflow-x: auto; max-width: 92vw; padding: 14px 4px;
+    }
+    .picker-card {
+      flex: 0 0 175px; background: rgba(255, 255, 255, 0.14); border: 2px solid rgba(255, 255, 255, 0.35);
+      border-radius: 20px; padding: 10px; text-align: center; cursor: pointer; transition: transform 0.15s, border-color 0.15s;
+    }
+    .picker-card.selected { border-color: #ffb3d4; background: rgba(255, 179, 212, 0.26); transform: translateY(-4px); }
+    .picker-card img { width: 100%; aspect-ratio: 2 / 3; object-fit: cover; border-radius: 12px; background: #fff; }
+    .picker-card div { margin-top: 8px; font-size: 13px; font-weight: 700; }
+
+    .modal {
+      position: fixed; inset: 0; z-index: 50; background: rgba(28, 12, 21, 0.65);
+      backdrop-filter: blur(12px); display: none; align-items: center; justify-content: center; padding: 20px;
+    }
+    .modal-card {
+      width: 100%; max-width: 350px;
+      background: linear-gradient(160deg, rgba(255, 244, 249, 0.96), rgba(252, 231, 241, 0.94));
+      border: 1.5px solid #fff; border-radius: 26px; padding: 22px; text-align: center; color: #3b1c2c;
+    }
+    .modal-card h2 { margin: 0 0 6px; font-size: 19px; font-weight: 800; color: #7a1c47; }
+    .modal-card p { margin: 0 0 14px; font-size: 13px; color: #7d5669; }
+    .modal-card input {
+      width: 100%; padding: 12px; border-radius: 14px; border: 1.5px solid #ecc6d8;
+      background: #fff; color: #5c1637; font-size: 24px; font-weight: 800;
+      text-align: center; letter-spacing: 6px; user-select: text;
+    }
+    .modal-row { display: flex; gap: 10px; margin-top: 14px; }
+    .modal-row button {
+      flex: 1; padding: 12px; border-radius: 14px; border: 0; font-weight: 800; cursor: pointer;
+      background: linear-gradient(135deg, #f28bb8, #e0639b); color: #fff;
+    }
+    .modal-row button.alt { background: #f6e3ec; color: #5c3749; }
+
+    .result {
+      position: fixed; inset: 0; z-index: 35;
+      background: radial-gradient(circle at top, rgba(64, 26, 46, 0.88), rgba(22, 10, 17, 0.94));
+      backdrop-filter: blur(18px); display: none; align-items: center; justify-content: center; padding: 22px; gap: 28px; flex-wrap: wrap;
+    }
+    .result-photo {
+      max-height: 78dvh; max-width: min(50vw, 430px); border-radius: 16px; background: #fff;
+      border: 3px solid rgba(255, 255, 255, 0.85); box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
+    }
+    .result-side {
+      width: min(92vw, 330px); padding: 20px; border-radius: 28px;
+      background: rgba(255, 235, 245, 0.14); backdrop-filter: blur(20px);
+      border: 1.5px solid rgba(255, 255, 255, 0.35);
+      display: flex; flex-direction: column; gap: 12px; align-items: center; text-align: center;
+    }
+    .timer-badge {
+      padding: 6px 16px; border-radius: 999px;
+      background: rgba(255, 194, 222, 0.24); border: 1px solid rgba(255, 214, 233, 0.45);
+      color: #ffd6e9; font-size: 13px; font-weight: 800;
+    }
+    .qr-box {
+      background: #fff; padding: 12px; border-radius: 18px; min-width: 176px; min-height: 176px;
+      display: flex; align-items: center; justify-content: center; color: #5c2740; font-size: 12px; font-weight: 700;
+    }
+    .copies { display: flex; gap: 10px; width: 100%; }
+    .copies button {
+      flex: 1; padding: 12px 0; border-radius: 14px;
+      border: 1.5px solid rgba(255, 255, 255, 0.35);
+      background: rgba(255, 232, 243, 0.14); color: #fff; font-size: 16px; font-weight: 800; cursor: pointer;
+    }
+    .copies button.active {
+      border-color: rgba(255, 255, 255, 0.85);
+      background: linear-gradient(135deg, rgba(255, 196, 224, 0.88), rgba(242, 139, 184, 0.88));
+      color: #3d1227;
+    }
+    .result-actions { display: flex; gap: 10px; width: 100%; margin-top: 2px; }
+    .result-actions button { flex: 1; padding: 14px 16px; border-radius: 999px; font-size: 15px; font-weight: 800; cursor: pointer; }
+    .result-actions button.alt { background: rgba(255, 235, 245, 0.16); border: 1.5px solid rgba(255, 255, 255, 0.35); color: #fff; }
+    .result-actions button:disabled { opacity: 0.45; cursor: default; }
+
+    .toast {
+      position: fixed; bottom: max(18px, env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%);
+      z-index: 40; padding: 8px 18px; border-radius: 999px;
+      background: rgba(45, 20, 34, 0.72); backdrop-filter: blur(12px);
+      border: 1px solid rgba(255, 255, 255, 0.35);
+      color: #ffeaf4; font-size: 13px; font-weight: 700; pointer-events: none;
+    }
+    .toast:empty { opacity: 0; }
+  </style>
+</head>
+<body>
+  <div class="stage">
+    <video id="video" class="mirrored" autoplay playsinline muted></video>
+  </div>
+
+  <div class="top-controls" id="topControls">
+    <div style="display:flex;gap:8px;align-items:center;">
+      <button class="pill-btn" id="pairPill">Printer: Not Paired</button>
+      <button class="close-btn" id="cancelBtn" aria-label="Cancel">✕</button>
+    </div>
+    <button class="pill-btn" id="camSwitchBtn">📷 Switch Lens</button>
+  </div>
+
+  <div class="ring-wrap" id="ringWrap">
+    <svg viewBox="0 0 184 184">
+      <circle class="ring-bg" cx="92" cy="92" r="84" />
+      <circle class="ring-prog" id="ringProg" cx="92" cy="92" r="84" />
+    </svg>
+    <div class="ring-num" id="ringNum"></div>
+  </div>
+
+  <div class="flash" id="flash"></div>
+
+  <button class="tap-start glass-btn" id="startBtn" disabled>Tap to Start</button>
+  <div class="strip" id="strip"></div>
+
+  <div class="welcome" id="welcomeView">
+    <img class="welcome-bg" id="welcomeBg" alt="" />
+    <div class="welcome-fallback" id="welcomeFallback">
+      <div class="welcome-badge">Callas Studio</div>
+      <h1 id="welcomeTitle">Photobooth</h1>
+      <p>3 poses · prints 2 strips (2R)</p>
+    </div>
+    <button class="welcome-start" id="welcomeBtn" disabled>Tap to Start</button>
+    <button class="secret-edit" id="secretEdit" aria-label="Admin Settings"></button>
+  </div>
+
+  <!-- Customer Template Picker (when allowTemplatePick is enabled in Admin) -->
+  <div class="picker-overlay" id="pickerOverlay">
+    <h2 style="margin:0 0 4px;font-size:24px;font-weight:800;">Choose Your Frame ✨</h2>
+    <p style="margin:0 0 10px;color:#ffd6e9;font-size:14px;">Tap a frame design to begin your session</p>
+    <div class="picker-grid" id="pickerGrid"></div>
+    <div style="display:flex;gap:12px;margin-top:14px;">
+      <button class="pill-btn" id="pickerCancelBtn" style="padding:14px 24px;font-size:15px;">Back</button>
+      <button class="glass-btn" id="pickerGoBtn" style="padding:14px 36px;border-radius:999px;font-size:16px;font-weight:800;cursor:pointer;">Start Camera →</button>
+    </div>
+  </div>
+
+  <div class="result" id="resultView">
+    <img id="resultImg" class="result-photo" alt="4R Photo Strip" />
+    <div class="result-side">
+      <div class="timer-badge" id="previewTimer">Closing in 20s</div>
+      <div class="qr-box" id="qrBox">Generating QR...</div>
+      <div style="font-size:12px;color:#ffd9eb;font-weight:600;">Scan QR to download softcopy</div>
+      <div style="font-size:13px;color:#ffeaf4;font-weight:700;">How many 4R copies? (max 3)</div>
+      <div class="copies" id="copiesRow">
+        <button type="button" data-copies="1" class="active">1</button>
+        <button type="button" data-copies="2">2</button>
+        <button type="button" data-copies="3">3</button>
+      </div>
+      <div class="result-actions">
+        <button id="printBtn" class="glass-btn">Print</button>
+        <button id="retakeBtn" class="alt">Retake</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal" id="pairModal">
+    <div class="modal-card">
+      <h2>Pair Print Station</h2>
+      <p>Open <b>print-agent.html</b> on your laptop and enter the 6-digit code.</p>
+      <input id="pairInput" maxlength="6" inputmode="numeric" placeholder="000000" />
+      <div class="modal-row">
+        <button id="savePairBtn">Connect</button>
+        <button id="closePairBtn" class="alt">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast">Loading...</div>
+
+  <script>
+    const sb = supabase.createClient(window.BOOTH_ENV.SUPABASE_URL, window.BOOTH_ENV.SUPABASE_ANON_KEY);
+    const video = document.getElementById('video');
+    const pairPill = document.getElementById('pairPill');
+    const camSwitchBtn = document.getElementById('camSwitchBtn');
+    const pairModal = document.getElementById('pairModal');
+    const pairInput = document.getElementById('pairInput');
+    const startBtn = document.getElementById('startBtn');
+    const cancelBtn = document.getElementById('cancelBtn');
+    const stripEl = document.getElementById('strip');
+    const ringWrap = document.getElementById('ringWrap');
+    const ringProg = document.getElementById('ringProg');
+    const ringNum = document.getElementById('ringNum');
+    const flashEl = document.getElementById('flash');
+    const welcomeView = document.getElementById('welcomeView');
+    const welcomeBg = document.getElementById('welcomeBg');
+    const welcomeFallback = document.getElementById('welcomeFallback');
+    const welcomeTitle = document.getElementById('welcomeTitle');
+    const welcomeBtn = document.getElementById('welcomeBtn');
+    const pickerOverlay = document.getElementById('pickerOverlay');
+    const pickerGrid = document.getElementById('pickerGrid');
+    const resultView = document.getElementById('resultView');
+    const resultImg = document.getElementById('resultImg');
+    const previewTimer = document.getElementById('previewTimer');
+    const qrBox = document.getElementById('qrBox');
+    const printBtn = document.getElementById('printBtn');
+    const retakeBtn = document.getElementById('retakeBtn');
+    const toastEl = document.getElementById('toast');
+
+    const CIRC = 2 * Math.PI * 84;
+    ringProg.style.strokeDasharray = CIRC;
+    ringProg.style.strokeDashoffset = 0;
+
+    let rawCfg = null;
+    let activeCfg = null;
+    let overlayImg = null;
+    let finalBlob = null;
+    let finalPublicUrl = '';
+    let currentPhotoId = '';
+    let selectedCopies = 1;
+    let runToken = 0;
+    let previewTimerId = null;
+    let cameraReady = false;
+    let videoDevices = [];
+    let currentDeviceIdx = 0;
+    let isMirrorCam = true;
+    let secretTaps = 0;
+    let secretTimer = null;
+
+    let audioCtx = null;
+    let startAudioEl = null;
+    let shutterAudioEl = null;
+    const countAudioEls = {};
+
+    const queryPair = new URLSearchParams(location.search).get('pair');
+    let pairCode = (queryPair || localStorage.getItem('callas_pair_code') || '').replace(/\D/g, '').slice(0, 6);
+    if (pairCode) localStorage.setItem('callas_pair_code', pairCode);
+
+    const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+    const setToast = (t) => { toastEl.textContent = t || ''; };
+
+    function unlockAudio() {
+      const Ctx = window.AudioContext || window.webkitAudioContext;
+      if (Ctx && !audioCtx) audioCtx = new Ctx();
+      if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+    }
+
+    function playBuiltInStartChime() {
+      unlockAudio();
+      if (!audioCtx) return;
+      const now = audioCtx.currentTime;
+      [523.25, 659.25, 783.99, 1046.5].forEach((freq, idx) => {
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(freq, now + idx * 0.06);
+        gain.gain.setValueAtTime(0.001, now + idx * 0.06);
+        gain.gain.exponentialRampToValueAtTime(0.16, now + idx * 0.06 + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.06 + 0.28);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(now + idx * 0.06);
+        osc.stop(now + idx * 0.06 + 0.3);
+      });
+    }
+
+    function speakCuteEnglish(num) {
+      if (!('speechSynthesis' in window)) return false;
+      try {
+        window.speechSynthesis.cancel();
+        const words = { 3: 'Three!', 2: 'Two!', 1: 'One!' };
+        const utter = new SpeechSynthesisUtterance(words[num] || String(num));
+        utter.lang = 'en-US';
+        utter.pitch = 1.38;
+        utter.rate = 1.08;
+        const voices = window.speechSynthesis.getVoices().filter((v) => /^en(-|_)/i.test(v.lang));
+        const cute = voices.find((v) => /samantha|karen|victoria|tessa|ava|zira|aria|jenny|female|google us/i.test(v.name));
+        if (cute) utter.voice = cute;
+        window.speechSynthesis.speak(utter);
+        return true;
+      } catch {
+        return false;
+      }
+    }
+
+    function playBuiltInShutter() {
+      unlockAudio();
+      if (!audioCtx) return;
+      const now = audioCtx.currentTime;
+      const bufferSize = Math.floor(audioCtx.sampleRate * 0.09);
+      const buffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+      const data = buffer.getChannelData(0);
+      for (let i = 0; i < bufferSize; i++) data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (bufferSize * 0.22));
+      const noise = audioCtx.createBufferSource();
+      noise.buffer = buffer;
+      const filter = audioCtx.createBiquadFilter();
+      filter.type = 'bandpass';
+      filter.frequency.setValueAtTime(1600, now);
+      const gain = audioCtx.createGain();
+      gain.gain.setValueAtTime(0.55, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.085);
+      noise.connect(filter);
+      filter.connect(gain);
+      gain.connect(audioCtx.destination);
+      noise.start(now);
+    }
+
+    function setupCustomSounds(w) {
+      startAudioEl = w.startSoundUrl ? new Audio(w.startSoundUrl) : null;
+      shutterAudioEl = w.shutterSoundUrl ? new Audio(w.shutterSoundUrl) : null;
+      countAudioEls[3] = w.count3SoundUrl ? new Audio(w.count3SoundUrl) : null;
+      countAudioEls[2] = w.count2SoundUrl ? new Audio(w.count2SoundUrl) : null;
+      countAudioEls[1] = w.count1SoundUrl ? new Audio(w.count1SoundUrl) : null;
+    }
+
+    function playStartSound() {
+      unlockAudio();
+      if (startAudioEl) {
+        startAudioEl.currentTime = 0;
+        startAudioEl.play().catch(() => playBuiltInStartChime());
+      } else {
+        playBuiltInStartChime();
+      }
+    }
+
+    function playCountdownTone(num) {
+      unlockAudio();
+      if (countAudioEls[num]) {
+        const clone = countAudioEls[num].cloneNode();
+        clone.play().catch(() => speakCuteEnglish(num));
+        return;
+      }
+      speakCuteEnglish(num);
+    }
+
+    function playShutterSound() {
+      unlockAudio();
+      if (shutterAudioEl) {
+        const clone = shutterAudioEl.cloneNode();
+        clone.play().catch(() => playBuiltInShutter());
+      } else {
+        playBuiltInShutter();
+      }
+    }
+
+    function hexToRgba(hex, alpha) {
+      const clean = String(hex || '').replace('#', '').trim();
+      if (clean.length !== 6) return `rgba(244, 167, 200, ${alpha})`;
+      const r = parseInt(clean.slice(0, 2), 16);
+      const g = parseInt(clean.slice(2, 4), 16);
+      const b = parseInt(clean.slice(4, 6), 16);
+      return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+    }
+
+    async function refreshPairStatus() {
+      if (!pairCode) {
+        pairPill.textContent = 'Printer: Not Paired';
+        pairPill.classList.remove('ok');
+        return;
+      }
+      const url = `${window.BOOTH_ENV.SUPABASE_URL}/storage/v1/object/public/booth-assets/agent-${pairCode}.json?t=${Date.now()}`;
+      try {
+        const res = await fetch(url);
+        if (!res.ok) throw new Error();
+        const hb = await res.json();
+        const online = Date.now() - Number(hb.seenAt || 0) < 25000;
+        pairPill.textContent = online ? `Pair ${pairCode} · Ready` : `Pair ${pairCode} · Offline`;
+        pairPill.classList.toggle('ok', online);
+      } catch {
+        pairPill.textContent = `Pair ${pairCode} · Waiting Laptop`;
+        pairPill.classList.remove('ok');
+      }
+    }
+
+    function loadImage(url) {
+      return new Promise((resolve, reject) => {
+        const img = new Image();
+        img.crossOrigin = 'anonymous';
+        img.onload = () => resolve(img);
+        img.onerror = () => reject(new Error('Failed to load PNG frame.'));
+        img.src = url + (url.includes('?') ? '&' : '?') + 't=' + Date.now();
+      });
+    }
+
+    function resolvePreset(cfg, overrideTplId = '') {
+      const params = new URLSearchParams(location.search);
+      const sessionId = params.get('session');
+      const session = Array.isArray(cfg.sessions)
+        ? cfg.sessions.find((s) => s.id === sessionId) || cfg.sessions[0]
+        : null;
+      const targetTplId = overrideTplId || session?.templateId;
+      const tpl = Array.isArray(cfg.templates)
+        ? cfg.templates.find((t) => t.id === targetTplId) || cfg.templates[0]
+        : null;
+
+      return {
+        sessionId: session?.id || 'default',
+        eventName: session?.name || cfg.eventName || 'Photobooth',
+        boothMode: (sessionId ? true : cfg.boothMode !== 'classic') ? 'welcome' : 'classic',
+        allowTemplatePick: Boolean(cfg.allowTemplatePick && Array.isArray(cfg.templates) && cfg.templates.length > 1),
+        templates: Array.isArray(cfg.templates) ? cfg.templates : [],
+        welcome: {
+          imageUrl: '', imgFit: 'fill', imgX: 0, imgY: 0, imgScale: 1,
+          btnText: 'Tap to Start', btnBg: '#f4a7c8', btnColor: '#22121a',
+          btnX: 50, btnY: 78, btnScale: 1,
+          startSoundUrl: '', shutterSoundUrl: '', count3SoundUrl: '', count2SoundUrl: '', count1SoundUrl: '',
+          ...(cfg.welcome || {}),
+        },
+        countdownSec: Math.max(3, Number(cfg.countdownSec) || 3),
+        canvas: cfg.canvas || { w: 1200, h: 1800 },
+        mirrorHalfToRight: cfg.mirrorHalfToRight !== false,
+        templateId: tpl?.id || '',
+        overlayUrl: tpl?.overlayUrl || cfg.overlayUrl,
+        slots: tpl?.slots || cfg.slots,
+      };
+    }
+
+    function applyWelcomeStyle(w) {
+      if (w.imageUrl) {
+        welcomeBg.src = w.imageUrl;
+        welcomeBg.style.display = 'block';
+        welcomeBg.style.objectFit = w.imgFit === 'contain' ? 'contain' : 'fill';
+        welcomeBg.style.transform = `translate(${w.imgX || 0}%, ${w.imgY || 0}%) scale(${w.imgScale || 1})`;
+        welcomeFallback.style.display = 'none';
+      } else {
+        welcomeBg.style.display = 'none';
+        welcomeFallback.style.display = 'flex';
+      }
+      const scale = Number(w.btnScale) || 1;
+      const bgHex = w.btnBg || '#f4a7c8';
+      welcomeBtn.textContent = w.btnText || 'Tap to Start';
+      welcomeBtn.style.left = (w.btnX ?? 50) + '%';
+      welcomeBtn.style.top = (w.btnY ?? 78) + '%';
+      welcomeBtn.style.background = `linear-gradient(135deg, ${hexToRgba(bgHex, 0.72)}, ${hexToRgba(bgHex, 0.48)})`;
+      welcomeBtn.style.color = w.btnColor || '#22121a';
+      welcomeBtn.style.height = Math.round(60 * scale) + 'px';
+      welcomeBtn.style.fontSize = Math.round(20 * scale) + 'px';
+      startBtn.textContent = w.btnText || 'Tap to Start';
+      setupCustomSounds(w);
+    }
+
+    function setCopies(n) {
+      selectedCopies = Math.max(1, Math.min(3, Number(n) || 1));
+      document.querySelectorAll('[data-copies]').forEach((b) => {
+        b.classList.toggle('active', Number(b.dataset.copies) === selectedCopies);
+      });
+    }
+
+    function drawCover(ctx, src, dx, dy, dw, dh, mirror) {
+      const sw = src.videoWidth || src.width;
+      const sh = src.videoHeight || src.height;
+      const sRatio = sw / sh;
+      const dRatio = dw / dh;
+      let sx = 0, sy = 0, cw = sw, ch = sh;
+      if (sRatio > dRatio) {
+        cw = sh * dRatio;
+        sx = (sw - cw) / 2;
+      } else {
+        ch = sw / dRatio;
+        sy = (sh - ch) / 2;
+      }
+      ctx.save();
+      if (mirror) {
+        ctx.translate(dx + dw, dy);
+        ctx.scale(-1, 1);
+        ctx.drawImage(src, sx, sy, cw, ch, 0, 0, dw, dh);
+      } else {
+        ctx.drawImage(src, sx, sy, cw, ch, dx, dy, dw, dh);
+      }
+      ctx.restore();
+    }
+
+    function grabShot() {
+      const c = document.createElement('canvas');
+      c.width = video.videoWidth || 1200;
+      c.height = video.videoHeight || 900;
+      drawCover(c.getContext('2d'), video, 0, 0, c.width, c.height, isMirrorCam);
+      return c;
+    }
+
+    function buildStrip(total) {
+      stripEl.innerHTML = '';
+      for (let i = 0; i < total; i++) {
+        const box = document.createElement('div');
+        box.className = 'thumb';
+        box.textContent = i + 1;
+        stripEl.appendChild(box);
+      }
+    }
+
+    function fillThumb(idx, canvas) {
+      const box = stripEl.children[idx];
+      if (!box) return;
+      box.classList.remove('active');
+      box.classList.add('filled');
+      box.textContent = '';
+      const img = document.createElement('img');
+      img.src = canvas.toDataURL('image/jpeg', 0.8);
+      box.appendChild(img);
+    }
+
+    async function runCountdown(sec, token) {
+      const steps = Math.max(3, Math.round(Number(sec) || 3));
+      const msPerStep = 1000;
+      const totalMs = steps * msPerStep;
+      ringWrap.style.display = 'flex';
+
+      for (let stepIdx = 0; stepIdx < steps; stepIdx++) {
+        if (token !== runToken) {
+          ringWrap.style.display = 'none';
+          return false;
+        }
+        const digit = steps - stepIdx;
+        ringNum.textContent = digit;
+        playCountdownTone(digit);
+
+        const stepStart = performance.now();
+        while (true) {
+          if (token !== runToken) {
+            ringWrap.style.display = 'none';
+            return false;
+          }
+          const stepElapsed = performance.now() - stepStart;
+          const totalElapsed = stepIdx * msPerStep + Math.min(msPerStep, stepElapsed);
+          const leftRatio = Math.max(0, 1 - totalElapsed / totalMs);
+          ringProg.style.strokeDashoffset = CIRC * (1 - leftRatio);
+          if (stepElapsed >= msPerStep) break;
+          await sleep(30);
+        }
+      }
+
+      ringWrap.style.display = 'none';
+      return true;
+    }
+
+    async function compose4R(shots) {
+      const W = activeCfg.canvas.w || 1200;
+      const H = activeCfg.canvas.h || 1800;
+      const canvas = document.createElement('canvas');
+      canvas.width = W;
+      canvas.height = H;
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, W, H);
+
+      const offsets = activeCfg.mirrorHalfToRight ? [0, 600] : [0];
+      // Draw photos first so transparent cut-out frame overlays cleanly on top
+      activeCfg.slots.forEach((slot, i) => {
+        const shot = shots[i];
+        if (!shot) return;
+        offsets.forEach((ox) => {
+          drawCover(ctx, shot, slot.x + ox, slot.y, slot.w, slot.h, false);
+        });
+      });
+
+      if (overlayImg) ctx.drawImage(overlayImg, 0, 0, W, H);
+
+      return new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.94));
+    }
+
+    async function publishSoftcopy(photoId, blob) {
+      qrBox.textContent = 'Generating QR...';
+      finalPublicUrl = '';
+      const folder = activeCfg?.sessionId && activeCfg.sessionId !== 'default'
+        ? `${activeCfg.sessionId}/`
+        : '';
+      const path = `softcopy/${folder}${photoId}.jpg`;
+      const { error } = await sb.storage.from('booth-assets').upload(path, blob, {
+        contentType: 'image/jpeg',
+        upsert: true,
+      });
+      if (error) {
+        qrBox.textContent = 'QR failed';
+        return;
+      }
+      const { data } = sb.storage.from('booth-assets').getPublicUrl(path);
+      finalPublicUrl = data.publicUrl;
+      qrBox.innerHTML = '';
+      new QRCode(qrBox, {
+        text: finalPublicUrl,
+        width: 152,
+        height: 152,
+        correctLevel: QRCode.CorrectLevel.M,
+      });
+    }
+
+    function clearPreviewTimer() {
+      if (!previewTimerId) return;
+      clearInterval(previewTimerId);
+      previewTimerId = null;
+    }
+
+    function startPreviewTimer() {
+      clearPreviewTimer();
+      let left = 20;
+      previewTimer.textContent = `Closing in ${left}s`;
+      previewTimerId = setInterval(() => {
+        left -= 1;
+        if (left <= 0) {
+          clearPreviewTimer();
+          resetToIdle(true);
+          return;
+        }
+        previewTimer.textContent = `Closing in ${left}s`;
+      }, 1000);
+    }
+
+    function resetToIdle(showWelcome) {
+      runToken++;
+      clearPreviewTimer();
+      ringWrap.style.display = 'none';
+      cancelBtn.style.display = 'none';
+      stripEl.style.display = 'none';
+      resultView.style.display = 'none';
+      pickerOverlay.style.display = 'none';
+      const useWelcome = showWelcome && activeCfg?.boothMode === 'welcome';
+      welcomeView.style.display = useWelcome ? 'block' : 'none';
+      pairPill.style.display = useWelcome ? 'block' : 'none';
+      startBtn.style.display = useWelcome ? 'none' : 'block';
+      if (cameraReady) setToast('');
+    }
+
+    async function ensureCamera(deviceId = '') {
+      try {
+        if (video.srcObject && !deviceId && cameraReady) return true;
+        if (video.srcObject) {
+          video.srcObject.getTracks().forEach((t) => t.stop());
+        }
+        const constraints = deviceId
+          ? { video: { deviceId: { exact: deviceId }, width: { ideal: 1600 }, height: { ideal: 1200 } }, audio: false }
+          : { video: { facingMode: 'user', width: { ideal: 1600 }, height: { ideal: 1200 } }, audio: false };
+        const stream = await navigator.mediaDevices.getUserMedia(constraints);
+        video.srcObject = stream;
+        await video.play();
+        cameraReady = true;
+
+        const devices = await navigator.mediaDevices.enumerateDevices();
+        videoDevices = devices.filter((d) => d.kind === 'videoinput');
+        camSwitchBtn.style.display = videoDevices.length > 1 ? 'inline-block' : 'none';
+
+        const activeTrack = stream.getVideoTracks()[0];
+        const label = (activeTrack?.label || '').toLowerCase();
+        isMirrorCam = !/back|rear|environment/i.test(label);
+        video.classList.toggle('mirrored', isMirrorCam);
+        return true;
+      } catch (err) {
+        setToast(err.message);
+        return false;
+      }
+    }
+
+    camSwitchBtn.onclick = async () => {
+      if (videoDevices.length < 2) return;
+      currentDeviceIdx = (currentDeviceIdx + 1) % videoDevices.length;
+      const dev = videoDevices[currentDeviceIdx];
+      await ensureCamera(dev.deviceId);
+      setToast(`Lens: ${dev.label || 'Camera ' + (currentDeviceIdx + 1)}`);
+      setTimeout(() => setToast(''), 1800);
+    };
+
+    function openTemplatePicker() {
+      pickerGrid.innerHTML = activeCfg.templates.map((t) => `
+        <div class="picker-card ${t.id === activeCfg.templateId ? 'selected' : ''}" data-pick-tpl="${t.id}">
+          <img src="${t.overlayUrl}" alt="${t.name}" />
+          <div>${t.name}</div>
+        </div>
+      `).join('');
+
+      pickerGrid.querySelectorAll('[data-pick-tpl]').forEach((card) => {
+        card.onclick = async () => {
+          activeCfg = resolvePreset(rawCfg, card.dataset.pickTpl);
+          overlayImg = await loadImage(activeCfg.overlayUrl);
+          pickerGrid.querySelectorAll('.picker-card').forEach((c) => c.classList.toggle('selected', c === card));
+        };
+      });
+
+      welcomeView.style.display = 'none';
+      pickerOverlay.style.display = 'flex';
+    }
+
+    async function handleStartClick() {
+      playStartSound();
+      if (activeCfg?.allowTemplatePick) {
+        openTemplatePicker();
+      } else {
+        await startSession();
+      }
+    }
+
+    async function startSession() {
+      if (!(await ensureCamera())) return;
+      if (!overlayImg && activeCfg.overlayUrl) overlayImg = await loadImage(activeCfg.overlayUrl);
+      const token = ++runToken;
+      const total = activeCfg.slots.length;
+      const shots = [];
+
+      clearPreviewTimer();
+      welcomeView.style.display = 'none';
+      pickerOverlay.style.display = 'none';
+      pairPill.style.display = 'none';
+      resultView.style.display = 'none';
+      startBtn.style.display = 'none';
+      cancelBtn.style.display = 'flex';
+      stripEl.style.display = 'flex';
+      buildStrip(total);
+      setToast('');
+
+      await sleep(700);
+
+      for (let i = 0; i < total; i++) {
+        stripEl.children[i]?.classList.add('active');
+        const ok = await runCountdown(activeCfg.countdownSec, token);
+        if (!ok) return;
+
+        playShutterSound();
+        flashEl.classList.add('on');
+        const shot = grabShot();
+        shots.push(shot);
+        fillThumb(i, shot);
+        await sleep(160);
+        flashEl.classList.remove('on');
+        await sleep(750);
+      }
+
+      if (token !== runToken) return;
+      cancelBtn.style.display = 'none';
+      stripEl.style.display = 'none';
+      setToast('Preparing 4R strip...');
+
+      finalBlob = await compose4R(shots);
+      currentPhotoId = `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+      if (resultImg.src) URL.revokeObjectURL(resultImg.src);
+      resultImg.src = URL.createObjectURL(finalBlob);
+
+      setCopies(1);
+      printBtn.disabled = false;
+      resultView.style.display = 'flex';
+      setToast('');
+      startPreviewTimer();
+      await publishSoftcopy(currentPhotoId, finalBlob);
+    }
+
+    async function init() {
+      try {
+        const res = await fetch(`${window.BOOTH_ENV.SUPABASE_URL}/storage/v1/object/public/booth-assets/event-config.json?t=${Date.now()}`);
+        if (!res.ok) throw new Error('Preset not configured yet.');
+        rawCfg = await res.json();
+        activeCfg = resolvePreset(rawCfg);
+        document.title = activeCfg.eventName;
+        welcomeTitle.textContent = activeCfg.eventName;
+        applyWelcomeStyle(activeCfg.welcome);
+        welcomeBtn.disabled = false;
+        startBtn.disabled = false;
+        resetToIdle(true);
+
+        refreshPairStatus();
+        setInterval(refreshPairStatus, 10000);
+
+        if (activeCfg.overlayUrl) overlayImg = await loadImage(activeCfg.overlayUrl);
+        await ensureCamera();
+        if (cameraReady) setToast('');
+      } catch (err) {
+        setToast(err.message);
+      }
+    }
+
+    document.querySelectorAll('[data-copies]').forEach((b) => {
+      b.onclick = () => setCopies(b.dataset.copies);
+    });
+
+    pairPill.onclick = () => {
+      pairInput.value = pairCode;
+      pairModal.style.display = 'flex';
+      pairInput.focus();
+    };
+    document.getElementById('closePairBtn').onclick = () => { pairModal.style.display = 'none'; };
+    document.getElementById('savePairBtn').onclick = () => {
+      pairCode = pairInput.value.replace(/\D/g, '').slice(0, 6);
+      if (pairCode) localStorage.setItem('callas_pair_code', pairCode);
+      else localStorage.removeItem('callas_pair_code');
+      pairModal.style.display = 'none';
+      refreshPairStatus();
+    };
+
+    document.getElementById('secretEdit').onclick = () => {
+      secretTaps++;
+      clearTimeout(secretTimer);
+      secretTimer = setTimeout(() => { secretTaps = 0; }, 1200);
+      if (secretTaps >= 3) {
+        secretTaps = 0;
+        location.href = './admin.html#template';
+      }
+    };
+
+    startBtn.onclick = handleStartClick;
+    welcomeBtn.onclick = handleStartClick;
+    document.getElementById('pickerCancelBtn').onclick = () => resetToIdle(true);
+    document.getElementById('pickerGoBtn').onclick = startSession;
+    cancelBtn.onclick = () => resetToIdle(true);
+    retakeBtn.onclick = startSession;
+
+    // Inserts a unique row in `print_jobs` — impossible to print duplicate jobs!
+    printBtn.onclick = async () => {
+      if (!finalBlob) return;
+      clearPreviewTimer();
+      printBtn.disabled = true;
+      setToast(`Sending ${selectedCopies} ${selectedCopies > 1 ? 'copies' : 'copy'} to Print Station...`);
+
+      try {
+        if (!finalPublicUrl) {
+          await publishSoftcopy(currentPhotoId, finalBlob);
+        }
+        if (!finalPublicUrl) throw new Error('Could not upload photo for printing.');
+
+        const { error } = await sb.from('print_jobs').insert({
+          pair_code: pairCode || '',
+          session_id: activeCfg.sessionId || 'default',
+          session_name: activeCfg.eventName || 'General',
+          photo_id: currentPhotoId,
+          image_url: finalPublicUrl,
+          copies: selectedCopies,
+          status: 'pending'
+        });
+
+        if (error) throw new Error(error.message);
+
+        setToast(`Sent ${selectedCopies} ${selectedCopies > 1 ? 'copies' : 'copy'} to printer!`);
+        await sleep(1600);
+        resetToIdle(true);
+      } catch (err) {
+        printBtn.disabled = false;
+        setToast(err.message);
+      }
+    };
+
+    init();
+  </script>
+</body>
+</html>

@@ -1,0 +1,1255 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Callas Booth Dashboard</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet" />
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
+  <script src="./config.js"></script>
+  <style>
+    :root {
+      --bg-grad: linear-gradient(145deg, #fff5f9 0%, #fde8f2 45%, #f9edf7 100%);
+      --sidebar-grad: linear-gradient(180deg, #f3a6c8 0%, #e484b1 100%);
+      --glass-bg: rgba(255, 255, 255, 0.76);
+      --glass-border: rgba(255, 255, 255, 0.92);
+      --clay-shadow: 0 14px 32px rgba(190, 94, 140, 0.11), inset 0 2px 3px rgba(255, 255, 255, 0.9);
+      --ink: #381b2a;
+      --muted: #846173;
+      --accent: #d94e8f;
+      --accent-dark: #a62b67;
+    }
+
+    * { box-sizing: border-box; font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif; }
+    body { margin: 0; background: var(--bg-grad); color: var(--ink); min-height: 100dvh; }
+
+    .login-wrap { min-height: 100dvh; display: flex; align-items: center; justify-content: center; padding: 20px; }
+    .shell { padding: 16px; min-height: 100dvh; display: flex; justify-content: center; }
+    .app {
+      width: 100%; max-width: 1320px; min-height: calc(100dvh - 32px);
+      display: grid; grid-template-columns: 248px 1fr; gap: 18px;
+      background: rgba(255, 249, 252, 0.62); backdrop-filter: blur(22px);
+      border: 2px solid var(--glass-border); border-radius: 34px; padding: 14px;
+      box-shadow: 0 24px 60px rgba(173, 76, 122, 0.14);
+    }
+
+    aside {
+      background: var(--sidebar-grad); border-radius: 26px; padding: 22px 16px;
+      display: flex; flex-direction: column; gap: 8px; color: #fff;
+      box-shadow: 0 16px 32px rgba(217, 78, 143, 0.24);
+    }
+    .profile-box { text-align: center; padding: 6px 8px 14px; border-bottom: 1px solid rgba(255,255,255,0.24); margin-bottom: 6px; }
+    .avatar-pill {
+      width: 66px; height: 66px; margin: 0 auto 10px; border-radius: 22px;
+      background: linear-gradient(145deg, #fff0f7, #ffd6e9); border: 2.5px solid rgba(255, 255, 255, 0.85);
+      display: flex; align-items: center; justify-content: center; font-size: 30px;
+    }
+    .brand { font-weight: 800; font-size: 17px; color: #fff; }
+    .brand-sub { font-size: 12px; color: rgba(255, 255, 255, 0.85); margin-top: 2px; }
+
+    .nav {
+      text-align: left; background: transparent; color: rgba(255, 255, 255, 0.92);
+      border: 0; padding: 12px 14px; border-radius: 16px; font-size: 14px; font-weight: 700; cursor: pointer;
+      display: flex; align-items: center; gap: 10px;
+    }
+    .nav:hover { background: rgba(255, 255, 255, 0.16); }
+    .nav.active { background: #fff; color: var(--accent-dark); box-shadow: 0 10px 22px rgba(140, 35, 82, 0.2); }
+
+    .spacer { flex: 1; }
+    main { padding: 10px 14px 20px; width: 100%; overflow-x: hidden; }
+    .topbar { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 16px; }
+    h1 { margin: 0; font-size: 26px; font-weight: 800; color: #3d182b; }
+    .sub { margin: 4px 0 18px; color: var(--muted); font-size: 13.5px; }
+
+    .hero-banner {
+      background: linear-gradient(125deg, #f4a4c7 0%, #e77fae 52%, #f7b8d4 100%);
+      border: 2px solid rgba(255, 255, 255, 0.85); border-radius: 26px; padding: 20px 24px; margin-bottom: 18px;
+      color: #fff; display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap;
+    }
+    .card {
+      background: var(--glass-bg); backdrop-filter: blur(18px);
+      border: 1.5px solid var(--glass-border); border-radius: 24px; padding: 18px; margin-bottom: 16px;
+      box-shadow: var(--clay-shadow);
+    }
+
+    .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-bottom: 18px; }
+    .stat-tile { border-radius: 22px; padding: 16px; border: 1.5px solid rgba(255, 255, 255, 0.92); }
+    .stat-tile.pink { background: linear-gradient(155deg, #ffe6f1, #ffd5e8); }
+    .stat-tile.peach { background: linear-gradient(155deg, #ffece5, #ffd9cc); }
+    .stat-tile.cream { background: linear-gradient(155deg, #fff5df, #ffebc2); }
+    .stat-tile.sky { background: linear-gradient(155deg, #eaf4ff, #d6e9ff); }
+    .stat-num { font-size: 28px; font-weight: 800; color: #381b2a; margin-top: 4px; }
+
+    .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+    .grid2 { display: grid; grid-template-columns: 360px 1fr; gap: 18px; align-items: start; }
+
+    label { display: block; font-size: 13px; font-weight: 700; margin: 11px 0 5px; color: #542d41; }
+    input, select {
+      width: 100%; padding: 10px 13px; border-radius: 14px;
+      border: 1.5px solid #edd2e0; font-size: 14px; background: rgba(255, 255, 255, 0.92); color: var(--ink);
+    }
+    input[type="color"] { height: 42px; padding: 4px; cursor: pointer; }
+    input[type="checkbox"] { width: auto; transform: scale(1.2); }
+
+    button, a.btn {
+      padding: 10px 16px; border-radius: 14px; border: 1.5px solid rgba(255,255,255,0.55);
+      font-size: 13.5px; font-weight: 700; cursor: pointer;
+      background: linear-gradient(135deg, #ee7bb1, #d94e8f); color: #fff; text-decoration: none;
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    }
+    button.alt, a.btn.alt { background: rgba(255, 255, 255, 0.9); color: #542d41; border: 1.5px solid #efd5e2; }
+    button.glass-white { background: rgba(255, 255, 255, 0.26); border: 1.5px solid rgba(255, 255, 255, 0.72); color: #fff; }
+    button.danger { background: #ffe4e8; color: #b4233c; border: 1.5px solid #fecdd6; }
+    button.active-pill { background: linear-gradient(135deg, #ee7bb1, #d94e8f); color: #fff; }
+    button:disabled { opacity: 0.55; cursor: not-allowed; }
+
+    .item { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 0; border-top: 1px solid #f2dfe8; }
+    .item:first-child { border-top: 0; padding-top: 0; }
+    .muted { font-size: 12px; color: var(--muted); font-weight: 500; }
+
+    .stage { position: relative; width: 400px; height: 600px; background: repeating-conic-gradient(#f3e6ed 0% 25%, #fff 0% 50%) 50% / 20px 20px; overflow: hidden; user-select: none; touch-action: none; border: 2px solid #e7c8d8; border-radius: 14px; }
+    .stage::after { content: ''; position: absolute; left: 50%; top: 0; bottom: 0; border-left: 1px dashed rgba(0,0,0,0.35); pointer-events: none; z-index: 6; }
+    .stage img { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 2; }
+    .slot { position: absolute; border: 2px dashed #d94e8f; background: rgba(217, 78, 143, 0.22); cursor: move; display: flex; align-items: center; justify-content: center; font-weight: 800; color: #8c2352; z-index: 5; }
+    .slot.active { border-style: solid; background: rgba(217, 78, 143, 0.34); }
+    .handle { position: absolute; right: -6px; bottom: -6px; width: 14px; height: 14px; background: #d94e8f; border-radius: 50%; cursor: nwse-resize; }
+
+    .w-stage {
+      position: relative; width: 100%; max-width: 640px; aspect-ratio: 4 / 3;
+      border-radius: 18px; overflow: hidden; border: 2px solid #e7c8d8;
+      background: radial-gradient(circle at top, #4d263b, #1d0f17 70%); user-select: none; touch-action: none;
+    }
+    .w-stage video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1); display: none; pointer-events: none; }
+    .w-stage img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: fill; cursor: grab; z-index: 2; transform-origin: center center; }
+    .w-btn {
+      position: absolute; transform: translate(-50%, -50%); z-index: 3;
+      border-radius: 999px; font-weight: 800; cursor: move;
+      display: flex; align-items: center; justify-content: center; padding: 0 26px; white-space: nowrap;
+      border: 1.5px solid rgba(255,255,255,0.68);
+    }
+
+    .gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 8px; margin-top: 8px; max-height: 220px; overflow-y: auto; }
+    .gal-item { border: 2px solid #efd5e2; border-radius: 14px; padding: 4px; background: #fff; display: flex; flex-direction: column; gap: 4px; }
+    .gal-item.selected { border-color: #d94e8f; background: #ffe8f3; }
+    .gal-item img { width: 100%; aspect-ratio: 3 / 4; object-fit: cover; border-radius: 9px; cursor: pointer; }
+    .gal-item.wide img { aspect-ratio: 4 / 3; }
+    .gal-del { width: 100%; padding: 4px 0; border-radius: 8px; border: 0; background: #ffe4e8; color: #b4233c; font-size: 11px; font-weight: 800; cursor: pointer; }
+
+    .pair-code { font-size: 32px; font-weight: 800; letter-spacing: 5px; color: var(--accent-dark); }
+    .badge { display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px; border-radius: 999px; font-size: 12px; font-weight: 800; background: #f6e4ed; color: #6e4559; }
+    .badge.online { background: #dcfce7; color: #166534; }
+    .badge.offline { background: #ffe4e8; color: #b4233c; }
+
+    .folder-tabs { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; }
+    .soft-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 14px; }
+    .soft-card {
+      background: rgba(255, 255, 255, 0.9); border: 2px solid #fff; border-radius: 20px; padding: 11px;
+      display: flex; flex-direction: column; gap: 8px; box-shadow: 0 10px 24px rgba(173, 76, 122, 0.1);
+    }
+    .soft-card.picked { border-color: #d94e8f; background: #fff0f7; }
+    .soft-card img { width: 100%; aspect-ratio: 2 / 3; object-fit: cover; border-radius: 12px; background: #f6e4ed; }
+    .status { font-size: 13px; color: var(--accent-dark); min-height: 20px; margin-bottom: 8px; font-weight: 700; }
+
+    @media (max-width: 960px) { .stats { grid-template-columns: repeat(2, 1fr); } }
+    @media (max-width: 820px) {
+      .app { grid-template-columns: 1fr; }
+      aside { flex-direction: row; flex-wrap: wrap; }
+      .profile-box { display: none; }
+      .grid2 { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div id="loginView" class="login-wrap">
+    <div class="card" style="width:100%;max-width:380px;padding:26px;">
+      <div class="avatar-pill" style="margin-bottom:12px;">🌸</div>
+      <h1 style="font-size:22px;text-align:center;">Callas Booth Admin</h1>
+      <p class="sub" style="text-align:center;">Sign in to manage events, frames & live prints.</p>
+      <label>Admin Email</label>
+      <input id="email" type="email" autocomplete="username" />
+      <label>Password</label>
+      <input id="password" type="password" autocomplete="current-password" />
+      <div class="row" style="margin-top:16px;">
+        <button id="loginBtn" style="width:100%;padding:12px;">Sign In</button>
+      </div>
+      <div class="status" id="loginMsg" style="margin-top:10px;text-align:center;"></div>
+    </div>
+  </div>
+
+  <div id="appView" class="shell" style="display:none;">
+    <div class="app">
+      <aside>
+        <div class="profile-box">
+          <div class="avatar-pill">🌸</div>
+          <div class="brand">Callas Studio</div>
+          <div class="brand-sub">Photobooth Control</div>
+        </div>
+
+        <button class="nav active" data-tab="ringkasan">🏠 Overview</button>
+        <button class="nav" data-tab="print">🖨️ Print & Gallery</button>
+        <button class="nav" data-tab="sesi">✨ Events</button>
+        <button class="nav" data-tab="template">🖼️ 4R Templates</button>
+        <button class="nav" data-tab="welcome">🎀 Welcome Screen</button>
+
+        <div class="spacer"></div>
+        <div class="muted" id="userEmail" style="padding:6px 8px;color:rgba(255,255,255,0.9);text-align:center;"></div>
+        <button class="glass-white" id="logoutBtn" style="width:100%;">Sign Out</button>
+      </aside>
+
+      <main>
+        <div class="status" id="status"></div>
+
+        <!-- OVERVIEW -->
+        <section id="tab-ringkasan">
+          <div class="topbar">
+            <div>
+              <h1>Dashboard</h1>
+              <div class="muted">Manage live events, 4R templates, print station & booth mode.</div>
+            </div>
+            <button class="alt" id="syncBtn">↻ Sync Cloud</button>
+          </div>
+
+          <div class="hero-banner">
+            <div>
+              <h2>Welcome back, Callas Booth! 🌸</h2>
+              <p>Open <b>print-agent.html</b> on your printer laptop for instant 1-to-1 printing without duplicates.</p>
+            </div>
+            <div class="row">
+              <a class="btn glass-white" href="./print-agent.html" target="_blank">🖨️ Launch Print Station</a>
+            </div>
+          </div>
+
+          <div class="stats">
+            <div class="stat-tile pink">
+              <div class="muted">🔗 iPad Pair Code</div>
+              <div class="stat-num" id="summaryPairCode" style="letter-spacing:2px;">------</div>
+            </div>
+            <div class="stat-tile peach">
+              <div class="muted">✨ Active Events</div>
+              <div class="stat-num" id="statSessions">0</div>
+            </div>
+            <div class="stat-tile cream">
+              <div class="muted">🖨️ Total Printed Jobs</div>
+              <div class="stat-num" id="statPhotos">0</div>
+            </div>
+            <div class="stat-tile sky">
+              <div class="muted">🖼️ 4R Templates</div>
+              <div class="stat-num" id="statTemplates">0</div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="row" style="justify-content:space-between;">
+              <div>
+                <strong>Print Station Status</strong>
+                <div class="muted" id="summaryAgentMeta" style="margin-top:4px;">Checking print station...</div>
+              </div>
+              <span class="badge" id="summaryAgentBadge">Checking...</span>
+            </div>
+          </div>
+
+          <div class="card">
+            <div style="font-weight:800;margin-bottom:4px;">Booth Screen & Customer Frame Picker</div>
+            <div class="muted" style="margin-bottom:12px;">Let customers choose their favorite 4R template on the iPad, or lock to the event's default frame.</div>
+            <div class="row">
+              <button class="alt" id="modeClassic">Classic Camera</button>
+              <button class="alt" id="modeWelcome">Welcome Screen</button>
+              <button class="alt" id="togglePickerBtn">Customer Frame Picker: OFF</button>
+            </div>
+            <div class="muted" id="syncInfo" style="margin-top:10px;"></div>
+          </div>
+
+          <div class="card">
+            <div class="row" style="justify-content:space-between;margin-bottom:10px;">
+              <strong>Recent Events</strong>
+              <button class="alt" data-jump="sesi">View All</button>
+            </div>
+            <div id="recentSessions"></div>
+          </div>
+        </section>
+
+        <!-- PRINT & GALLERY -->
+        <section id="tab-print" style="display:none;">
+          <h1>Print & Gallery</h1>
+          <p class="sub">Filter photos by event folder, send exact +1 prints, batch share links, or sync to Google Drive.</p>
+
+          <div class="card">
+            <div class="row" style="justify-content:space-between;">
+              <div>
+                <div class="muted">Active Pair Code</div>
+                <div class="pair-code" id="agentPairCode">------</div>
+              </div>
+              <div>
+                <div class="row" style="margin-bottom:4px;">
+                  <strong id="agentPrinterName">Waiting for Print Station...</strong>
+                  <span class="badge" id="agentStatusBadge">Checking...</span>
+                </div>
+                <div class="muted" id="agentMeta">Open print-agent.html on your printer laptop.</div>
+              </div>
+              <div class="row">
+                <button class="alt" id="copyPairBtn" type="button">Copy Code</button>
+                <button class="alt" id="gdriveBtn" type="button">☁️ Backup to Google Drive</button>
+                <button class="alt" id="refreshPrintBtn" type="button">Refresh</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="card" id="batchBar" style="display:none;background:#fff0f7;">
+            <div class="row" style="justify-content:space-between;">
+              <strong id="selectedCountLabel">0 photos selected</strong>
+              <div class="row">
+                <button class="alt" id="copySelectedLinksBtn" type="button">Copy Links</button>
+                <button class="alt" id="waSelectedBtn" type="button">Share WhatsApp</button>
+                <button class="alt" id="clearSelectionBtn" type="button">Clear</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="folder-tabs" id="galleryFolderTabs"></div>
+          <div class="soft-grid" id="softcopyGrid"></div>
+        </section>
+
+        <!-- EVENTS -->
+        <section id="tab-sesi" style="display:none;">
+          <h1>Events</h1>
+          <p class="sub">Each event gets its own iPad booth link and gallery folder.</p>
+          <div class="card">
+            <div class="row">
+              <input id="newSessionName" placeholder="e.g. MYY COLLECTORS MARKET 2.0" style="flex:2;min-width:220px;" />
+              <select id="newSessionTpl" style="flex:1;min-width:180px;"></select>
+              <button id="createSessionBtn">+ Create Event</button>
+            </div>
+          </div>
+          <div class="card" id="sessionList"></div>
+        </section>
+
+        <!-- 4R TEMPLATES + MAGIC CHROMA HOLE PUNCHER -->
+        <section id="tab-template" style="display:none;">
+          <h1>4R Templates</h1>
+          <p class="sub">Arrange photo slots on the left strip; the right strip mirrors automatically.</p>
+
+          <div class="grid2">
+            <div class="card">
+              <label>Select Template</label>
+              <select id="tplSelect"></select>
+              <div class="row" style="margin-top:8px;">
+                <button class="alt" id="newTplBtn" type="button">+ New Template</button>
+                <button class="danger" id="delTplBtn" type="button">Delete</button>
+              </div>
+
+              <label>Template Name</label>
+              <input id="tplName" value="Frame 4R" />
+
+              <label>Countdown (seconds)</label>
+              <input id="countdownSec" type="number" min="3" max="10" value="3" />
+
+              <label>Upload 4R PNG/JPG Frame (1200 × 1800)</label>
+              <input id="frameFile" type="file" accept="image/png,image/jpeg" />
+
+              <!-- Magic Hole Puncher from Video 3 -->
+              <div style="margin-top:12px;padding:12px;border-radius:16px;background:#fff0f7;border:1px solid #efd5e2;">
+                <div style="font-weight:800;font-size:13px;color:var(--accent-dark);">✨ Auto Hole Puncher (Lubangi Frame)</div>
+                <div class="muted" style="margin:3px 0 8px;">If your frame has solid green, blue, or white photo boxes, align the 3 slots and punch transparent holes!</div>
+                <div class="row">
+                  <select id="chromaColor" style="flex:1;">
+                    <option value="green">Green Box (#00FF00)</option>
+                    <option value="blue">Blue Box (#0000FF)</option>
+                    <option value="white">White Box (#FFFFFF)</option>
+                  </select>
+                  <button type="button" class="alt" id="punchHolesBtn">Cutout Holes</button>
+                </div>
+              </div>
+
+              <label>Saved 4R Frames</label>
+              <div class="gallery" id="frameLibrary"></div>
+
+              <div class="row" style="margin-top:10px;">
+                <button class="alt" type="button" data-pick="0">Shot 1</button>
+                <button class="alt" type="button" data-pick="1">Shot 2</button>
+                <button class="alt" type="button" data-pick="2">Shot 3</button>
+              </div>
+
+              <div class="row" style="margin-top:8px;">
+                <button class="alt" type="button" data-ratio="1.3333">Lock 4:3</button>
+                <button class="alt" type="button" data-ratio="1.5">Lock 3:2</button>
+              </div>
+
+              <pre id="coords" style="font-size:12px;background:#fff0f7;padding:10px;border-radius:12px;margin-top:10px;border:1px solid #f2d5e4;"></pre>
+              <button id="saveTplBtn" style="width:100%;">Save Template</button>
+            </div>
+
+            <div class="card" style="display:flex;justify-content:center;">
+              <div class="stage" id="stage">
+                <img id="overlayPreview" crossorigin="anonymous" alt="" />
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- WELCOME SCREEN -->
+        <section id="tab-welcome" style="display:none;">
+          <h1>Welcome Screen</h1>
+          <p class="sub">Drag the poster to adjust framing, drag the glass button, and customize booth sounds.</p>
+
+          <div class="grid2">
+            <div class="card">
+              <label>Upload Welcome Frame (Transparent PNG / JPG)</label>
+              <input id="welcomeFile" type="file" accept="image/png,image/jpeg" />
+              <div class="row" style="margin-top:8px;">
+                <button class="alt" id="toggleCamBtn" type="button">Test Live Cam</button>
+                <button class="alt" id="resetWelcomeImg" type="button">Reset</button>
+                <button class="alt" id="clearWelcomeImg" type="button">Clear</button>
+              </div>
+
+              <label>Frame Fit</label>
+              <select id="wImgFit">
+                <option value="fill">Stretch to Fill (4 corners)</option>
+                <option value="contain">Original Aspect Ratio</option>
+              </select>
+
+              <label>Frame Zoom (<span id="wImgScaleVal">100%</span>)</label>
+              <input id="wImgScale" type="range" min="0.5" max="2" step="0.02" value="1" />
+
+              <label>Saved Welcome Frames</label>
+              <div class="gallery" id="welcomeLibrary"></div>
+
+              <label>Button Label</label>
+              <input id="wBtnText" value="Tap to Start" />
+
+              <div class="row">
+                <div style="flex:1;">
+                  <label>Glass Tint Color</label>
+                  <input id="wBtnBg" type="color" value="#f4a7c8" />
+                </div>
+                <div style="flex:1;">
+                  <label>Button Text Color</label>
+                  <input id="wBtnColor" type="color" value="#22121a" />
+                </div>
+              </div>
+
+              <label>Button Size (<span id="wScaleVal">100%</span>)</label>
+              <input id="wBtnScale" type="range" min="0.7" max="1.6" step="0.05" value="1" />
+
+              <button id="saveWelcomeBtn" style="width:100%;margin-top:14px;">Save Welcome Screen</button>
+            </div>
+
+            <div class="card">
+              <div class="w-stage" id="wStage">
+                <video id="wCamVideo" autoplay playsinline muted></video>
+                <img id="wPreviewImg" alt="" />
+                <div class="w-btn" id="wDragBtn">Tap to Start</div>
+              </div>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <script>
+    const sb = supabase.createClient(window.BOOTH_ENV.SUPABASE_URL, window.BOOTH_ENV.SUPABASE_ANON_KEY);
+    const SCALE = 3;
+    const defaultSlots = () => [
+      { x: 42, y: 140, w: 516, h: 387 },
+      { x: 42, y: 555, w: 516, h: 387 },
+      { x: 42, y: 970, w: 516, h: 387 },
+    ];
+    const defaultWelcome = () => ({
+      imageUrl: '', imgFit: 'fill', imgX: 0, imgY: 0, imgScale: 1,
+      btnText: 'Tap to Start', btnBg: '#f4a7c8', btnColor: '#22121a',
+      btnX: 50, btnY: 78, btnScale: 1,
+    });
+
+    let state = {
+      boothMode: 'welcome',
+      allowTemplatePick: false,
+      countdownSec: 3,
+      welcome: defaultWelcome(),
+      templates: [],
+      sessions: [],
+    };
+    let library = { frames: [], welcomes: [] };
+    let activeTplId = '';
+    let activeSlot = 0;
+    let previewStream = null;
+    let activeAgent = null;
+    let activeGalleryFolder = 'all';
+    let lastLoadedPhotos = [];
+    const selectedGalleryUrls = new Set();
+    const sessionPrints = new Map();
+
+    const statusEl = document.getElementById('status');
+    const setStatus = (m) => { statusEl.textContent = m; };
+    const uid = (p) => `${p}_${Math.random().toString(16).slice(2, 10)}${Date.now().toString(16).slice(-4)}`;
+    const getActiveTpl = () => state.templates.find((t) => t.id === activeTplId) || state.templates[0];
+    const boothUrl = (sessionId) => new URL(`./index.html?session=${encodeURIComponent(sessionId)}`, location.href).href;
+
+    function hexToRgba(hex, alpha) {
+      const clean = String(hex || '').replace('#', '').trim();
+      if (clean.length !== 6) return `rgba(244, 167, 200, ${alpha})`;
+      return `rgba(${parseInt(clean.slice(0, 2), 16)}, ${parseInt(clean.slice(2, 4), 16)}, ${parseInt(clean.slice(4, 6), 16)}, ${alpha})`;
+    }
+
+    function stopPreviewCam() {
+      if (!previewStream) return;
+      previewStream.getTracks().forEach((t) => t.stop());
+      previewStream = null;
+      const v = document.getElementById('wCamVideo');
+      v.srcObject = null;
+      v.style.display = 'none';
+      document.getElementById('toggleCamBtn').textContent = 'Test Live Cam';
+    }
+
+    function showTab(name) {
+      if (name !== 'welcome') stopPreviewCam();
+      ['ringkasan', 'print', 'sesi', 'template', 'welcome'].forEach((t) => {
+        document.getElementById(`tab-${t}`).style.display = t === name ? 'block' : 'none';
+      });
+      document.querySelectorAll('.nav').forEach((b) => b.classList.toggle('active', b.dataset.tab === name));
+      if (name === 'print' || name === 'ringkasan') refreshPrintConsole();
+    }
+
+    async function refreshAgentStatus() {
+      const { data } = await sb.storage.from('booth-assets').list('', {
+        limit: 50,
+        sortBy: { column: 'updated_at', order: 'desc' },
+      });
+      if (!Array.isArray(data)) return;
+
+      const agentFiles = data.filter((f) => /^agent-\d{6}\.json$/i.test(f.name));
+      let latest = null;
+      for (const f of agentFiles) {
+        try {
+          const url = `${window.BOOTH_ENV.SUPABASE_URL}/storage/v1/object/public/booth-assets/${f.name}?t=${Date.now()}`;
+          const res = await fetch(url);
+          if (!res.ok) continue;
+          const info = await res.json();
+          if (!latest || (info.seenAt || 0) > (latest.seenAt || 0)) latest = info;
+        } catch {}
+      }
+
+      activeAgent = latest;
+      const isOnline = Boolean(latest && latest.seenAt && (Date.now() - latest.seenAt) < 35000);
+      const code = latest?.pairCode || '------';
+      const printer = latest?.printer || 'Browser Print Station';
+      const seenText = latest?.seenAt
+        ? `${printer} · Updated ${new Date(latest.seenAt).toLocaleTimeString()}`
+        : 'Open print-agent.html on your laptop.';
+
+      document.getElementById('summaryPairCode').textContent = code;
+      document.getElementById('agentPairCode').textContent = code;
+      document.getElementById('agentPrinterName').textContent = printer;
+      document.getElementById('summaryAgentMeta').textContent = seenText;
+      document.getElementById('agentMeta').textContent = seenText;
+
+      ['summaryAgentBadge', 'agentStatusBadge'].forEach((id) => {
+        const el = document.getElementById(id);
+        el.textContent = isOnline ? 'Online · Ready' : (latest ? 'Offline' : 'No Station');
+        el.className = 'badge ' + (isOnline ? 'online' : 'offline');
+      });
+    }
+
+    function updateBatchBar() {
+      const bar = document.getElementById('batchBar');
+      bar.style.display = selectedGalleryUrls.size > 0 ? 'block' : 'none';
+      document.getElementById('selectedCountLabel').textContent = `${selectedGalleryUrls.size} photo(s) selected`;
+    }
+
+    function renderGalleryFolderTabs(detectedFolders) {
+      const tabsEl = document.getElementById('galleryFolderTabs');
+      const map = new Map();
+      map.set('all', 'All Folders');
+      map.set('general', 'General');
+      state.sessions.forEach((s) => map.set(s.id, s.name));
+      detectedFolders.forEach((f) => { if (!map.has(f)) map.set(f, f); });
+      if (!map.has(activeGalleryFolder)) activeGalleryFolder = 'all';
+
+      tabsEl.innerHTML = Array.from(map.entries()).map(([key, label]) => `
+        <button type="button" class="alt ${activeGalleryFolder === key ? 'active-pill' : ''}" data-folder="${key}">${label}</button>
+      `).join('');
+
+      tabsEl.querySelectorAll('[data-folder]').forEach((btn) => {
+        btn.onclick = () => {
+          activeGalleryFolder = btn.dataset.folder;
+          refreshSoftcopyGallery();
+        };
+      });
+    }
+
+    async function refreshSoftcopyGallery() {
+      const grid = document.getElementById('softcopyGrid');
+      const { data: rootItems, error } = await sb.storage.from('booth-assets').list('softcopy', {
+        limit: 100,
+        sortBy: { column: 'created_at', order: 'desc' },
+      });
+
+      if (error || !Array.isArray(rootItems)) {
+        grid.innerHTML = `<div class="muted">${error ? error.message : 'Failed to load gallery.'}</div>`;
+        return;
+      }
+
+      const detectedFolders = new Set();
+      const folderNamesToScan = new Set(state.sessions.map((s) => s.id));
+      rootItems.forEach((entry) => {
+        if (!entry.id && entry.name && !entry.name.includes('.')) {
+          detectedFolders.add(entry.name);
+          folderNamesToScan.add(entry.name);
+        }
+      });
+
+      renderGalleryFolderTabs(detectedFolders);
+      let collected = [];
+
+      if (activeGalleryFolder === 'all' || activeGalleryFolder === 'general') {
+        rootItems.filter((f) => /\.jpg$/i.test(f.name)).forEach((f) => {
+          collected.push({
+            storagePath: `softcopy/${f.name}`,
+            fileName: f.name,
+            id: f.name.replace(/\.jpg$/i, ''),
+            folderLabel: 'General',
+            createdAt: f.created_at || '',
+          });
+        });
+      }
+
+      const foldersToFetch = activeGalleryFolder === 'all'
+        ? Array.from(folderNamesToScan)
+        : (activeGalleryFolder === 'general' ? [] : [activeGalleryFolder]);
+
+      for (const folderId of foldersToFetch) {
+        const { data: subFiles } = await sb.storage.from('booth-assets').list(`softcopy/${folderId}`, {
+          limit: 100,
+          sortBy: { column: 'created_at', order: 'desc' },
+        });
+        if (!Array.isArray(subFiles)) continue;
+        const sesObj = state.sessions.find((s) => s.id === folderId);
+        const label = sesObj ? sesObj.name : folderId;
+        subFiles.filter((f) => /\.jpg$/i.test(f.name)).forEach((f) => {
+          collected.push({
+            storagePath: `softcopy/${folderId}/${f.name}`,
+            fileName: f.name,
+            id: f.name.replace(/\.jpg$/i, ''),
+            folderLabel: label,
+            createdAt: f.created_at || '',
+          });
+        });
+      }
+
+      collected.sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''));
+      lastLoadedPhotos = collected;
+
+      if (!collected.length) {
+        grid.innerHTML = '<div class="card muted">No photo strips found in this folder yet.</div>';
+        return;
+      }
+
+      grid.innerHTML = collected.map((item) => {
+        const url = sb.storage.from('booth-assets').getPublicUrl(item.storagePath).data.publicUrl;
+        const count = sessionPrints.get(item.storagePath) || 0;
+        const isChecked = selectedGalleryUrls.has(url);
+        return `
+          <div class="soft-card ${isChecked ? 'picked' : ''}">
+            <div class="row" style="justify-content:space-between;">
+              <label style="margin:0;display:flex;align-items:center;gap:6px;cursor:pointer;">
+                <input type="checkbox" data-pick-url="${url}" ${isChecked ? 'checked' : ''} />
+                <span class="muted">Select</span>
+              </label>
+              <span class="muted"><strong>${item.folderLabel}</strong></span>
+            </div>
+            <img src="${url}" alt="${item.id}" loading="lazy" />
+            <div class="muted" style="word-break:break-all;">${item.id}</div>
+            <div class="row" style="justify-content:space-between;">
+              <a class="btn alt" href="${url}" download="${item.fileName}" target="_blank" style="padding:6px 9px;font-size:12px;">Save</a>
+              <button type="button" data-reprint-url="${url}" data-reprint-path="${item.storagePath}" data-reprint-folder="${item.folderLabel}" data-reprint-id="${item.id}" style="padding:6px 10px;font-size:12px;">+1 Print${count ? ` (${count})` : ''}</button>
+              <button type="button" class="danger" data-del-photo="${item.storagePath}" style="padding:6px 9px;font-size:12px;">Delete</button>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      grid.querySelectorAll('[data-pick-url]').forEach((cb) => {
+        cb.onchange = () => {
+          if (cb.checked) selectedGalleryUrls.add(cb.dataset.pickUrl);
+          else selectedGalleryUrls.delete(cb.dataset.pickUrl);
+          cb.closest('.soft-card').classList.toggle('picked', cb.checked);
+          updateBatchBar();
+        };
+      });
+
+      // FIXED +1 PRINT: Inserts ONE new row with a unique UUID in `print_jobs`!
+      grid.querySelectorAll('[data-reprint-id]').forEach((btn) => {
+        btn.onclick = () => reprintPhoto(btn);
+      });
+
+      grid.querySelectorAll('[data-del-photo]').forEach((btn) => {
+        btn.onclick = () => deleteSoftcopyPhoto(btn.dataset.delPhoto, btn);
+      });
+    }
+
+    async function reprintPhoto(btn) {
+      if (btn.disabled) return;
+      btn.disabled = true;
+      const photoId = btn.dataset.reprintId;
+      const storagePath = btn.dataset.reprintPath;
+      const imageUrl = btn.dataset.reprintUrl;
+      const folderLabel = btn.dataset.reprintFolder;
+
+      setStatus(`Queueing +1 copy of ${photoId}...`);
+      try {
+        const { error } = await sb.from('print_jobs').insert({
+          pair_code: activeAgent?.pairCode || '',
+          session_name: folderLabel || 'Reprint',
+          photo_id: photoId,
+          image_url: imageUrl,
+          copies: 1,
+          status: 'pending'
+        });
+        if (error) throw new Error(error.message);
+
+        sessionPrints.set(storagePath, (sessionPrints.get(storagePath) || 0) + 1);
+        setStatus(`✓ Queued +1 copy of ${photoId} (1 copy only).`);
+        await refreshSoftcopyGallery();
+      } catch (err) {
+        setStatus(`Print failed: ${err.message}`);
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    async function deleteSoftcopyPhoto(storagePath, btn) {
+      if (!confirm('Permanently delete this photo strip?')) return;
+      if (btn) btn.disabled = true;
+      const { error } = await sb.storage.from('booth-assets').remove([storagePath]);
+      if (error) {
+        setStatus(`Delete failed: ${error.message}`);
+        if (btn) btn.disabled = false;
+        return;
+      }
+      setStatus('Photo strip deleted.');
+      await refreshSoftcopyGallery();
+    }
+
+    // Free Google Drive Auto-Backup via Browser OAuth
+    document.getElementById('gdriveBtn').onclick = () => {
+      const clientId = window.BOOTH_ENV.GOOGLE_CLIENT_ID;
+      if (!clientId) {
+        return setStatus('Add your free GOOGLE_CLIENT_ID in config.js first to enable Google Drive backup.');
+      }
+      const tokenClient = google.accounts.oauth2.initTokenClient({
+        client_id: clientId,
+        scope: 'https://www.googleapis.com/auth/drive.file',
+        callback: async (resp) => {
+          if (resp.error) return setStatus(resp.error);
+          setStatus(`Backing up ${lastLoadedPhotos.length} strips to Google Drive...`);
+          let uploaded = 0;
+          for (const item of lastLoadedPhotos) {
+            const url = sb.storage.from('booth-assets').getPublicUrl(item.storagePath).data.publicUrl;
+            const imgBlob = await (await fetch(url)).blob();
+            const metadata = { name: `${item.folderLabel}_${item.fileName}`, mimeType: 'image/jpeg' };
+            const form = new FormData();
+            form.append('metadata', new Blob([JSON.stringify(metadata)], { type: 'application/json' }));
+            form.append('file', imgBlob);
+            const upRes = await fetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart', {
+              method: 'POST',
+              headers: { Authorization: `Bearer ${resp.access_token}` },
+              body: form
+            });
+            if (upRes.ok) uploaded++;
+          }
+          setStatus(`✓ Backed up ${uploaded} photo strips to your Google Drive!`);
+        }
+      });
+      tokenClient.requestAccessToken({ prompt: 'consent' });
+    };
+
+    // Magic Chroma-Key Hole Puncher (Lubangi Frame)
+    document.getElementById('punchHolesBtn').onclick = async () => {
+      const tpl = getActiveTpl();
+      if (!tpl || !tpl.overlayUrl) return setStatus('Upload a frame image first.');
+      setStatus('Punching transparent photo holes...');
+
+      const img = new Image();
+      img.crossOrigin = 'anonymous';
+      img.src = tpl.overlayUrl + (tpl.overlayUrl.includes('?') ? '&' : '?') + 't=' + Date.now();
+      await new Promise((r, j) => { img.onload = r; img.onerror = j; });
+
+      const c = document.createElement('canvas');
+      c.width = 1200;
+      c.height = 1800;
+      const ctx = c.getContext('2d');
+      ctx.drawImage(img, 0, 0, 1200, 1800);
+
+      const mode = document.getElementById('chromaColor').value;
+      const offsets = [0, 600];
+
+      tpl.slots.forEach((s) => {
+        offsets.forEach((ox) => {
+          const pad = 4;
+          const x = Math.max(0, s.x + ox - pad);
+          const y = Math.max(0, s.y - pad);
+          const w = Math.min(1200 - x, s.w + pad * 2);
+          const h = Math.min(1800 - y, s.h + pad * 2);
+          const imgData = ctx.getImageData(x, y, w, h);
+          const d = imgData.data;
+
+          for (let i = 0; i < d.length; i += 4) {
+            const r = d[i], g = d[i + 1], b = d[i + 2];
+            const isTarget =
+              (mode === 'green' && g > 140 && g > r * 1.25 && g > b * 1.25) ||
+              (mode === 'blue' && b > 140 && b > r * 1.25 && b > g * 1.25) ||
+              (mode === 'white' && r > 225 && g > 225 && b > 225);
+            if (isTarget) d[i + 3] = 0; // Make transparent
+          }
+          ctx.putImageData(imgData, x, y);
+        });
+      });
+
+      const blob = await new Promise((r) => c.toBlob(r, 'image/png'));
+      const path = `frame-cutout-${Date.now()}.png`;
+      const { error } = await sb.storage.from('booth-assets').upload(path, blob, { contentType: 'image/png' });
+      if (error) return setStatus(error.message);
+
+      tpl.overlayUrl = sb.storage.from('booth-assets').getPublicUrl(path).data.publicUrl;
+      renderSlots();
+      await refreshLibrary();
+      setStatus('✨ Holes punched cleanly! Click Save Template to keep.');
+    };
+
+    async function refreshPrintConsole() {
+      await Promise.all([refreshAgentStatus(), refreshSoftcopyGallery()]);
+    }
+
+    async function refreshLibrary() {
+      const { data } = await sb.storage.from('booth-assets').list('', {
+        limit: 100,
+        sortBy: { column: 'created_at', order: 'desc' },
+      });
+      if (!Array.isArray(data)) return;
+      const toUrl = (name) => sb.storage.from('booth-assets').getPublicUrl(name).data.publicUrl;
+      library.frames = data.filter((f) => /^frame-.*\.(png|jpg|jpeg)$/i.test(f.name)).map((f) => ({ name: f.name, url: toUrl(f.name) }));
+      library.welcomes = data.filter((f) => /^welcome-.*\.(png|jpg|jpeg)$/i.test(f.name)).map((f) => ({ name: f.name, url: toUrl(f.name) }));
+      renderLibraries();
+    }
+
+    async function deleteAsset(kind, name) {
+      if (!confirm(`Permanently delete ${name}?`)) return;
+      await sb.storage.from('booth-assets').remove([name]);
+      if (kind === 'frame') state.templates.forEach((t) => { if (t.overlayUrl?.includes(name)) t.overlayUrl = ''; });
+      else if (state.welcome.imageUrl?.includes(name)) state.welcome.imageUrl = '';
+      await refreshLibrary();
+      await persistCloud('Frame deleted.');
+    }
+
+    function renderLibraries() {
+      const tpl = getActiveTpl();
+      const frameEl = document.getElementById('frameLibrary');
+      frameEl.innerHTML = library.frames.length
+        ? library.frames.map((item) => `
+            <div class="gal-item ${tpl?.overlayUrl === item.url ? 'selected' : ''}">
+              <img src="${item.url}" data-use-frame="${item.url}" />
+              <button class="gal-del" type="button" data-del-kind="frame" data-del-name="${item.name}">Delete</button>
+            </div>
+          `).join('')
+        : '<div class="muted">No saved frames yet.</div>';
+
+      frameEl.querySelectorAll('[data-use-frame]').forEach((img) => {
+        img.onclick = () => {
+          const cur = getActiveTpl();
+          if (cur) { cur.overlayUrl = img.dataset.useFrame; renderSlots(); renderLibraries(); }
+        };
+      });
+
+      const welcomeEl = document.getElementById('welcomeLibrary');
+      welcomeEl.innerHTML = library.welcomes.length
+        ? library.welcomes.map((item) => `
+            <div class="gal-item wide ${state.welcome.imageUrl === item.url ? 'selected' : ''}">
+              <img src="${item.url}" data-use-welcome="${item.url}" />
+              <button class="gal-del" type="button" data-del-kind="welcome" data-del-name="${item.name}">Delete</button>
+            </div>
+          `).join('')
+        : '<div class="muted">No saved welcome frames yet.</div>';
+
+      welcomeEl.querySelectorAll('[data-use-welcome]').forEach((img) => {
+        img.onclick = () => { state.welcome.imageUrl = img.dataset.useWelcome; renderWelcome(); renderLibraries(); };
+      });
+
+      document.querySelectorAll('[data-del-name]').forEach((btn) => {
+        btn.onclick = (e) => { e.stopPropagation(); deleteAsset(btn.dataset.delKind, btn.dataset.delName); };
+      });
+    }
+
+    async function persistCloud(msg = 'Saved to cloud.') {
+      const tpl = getActiveTpl() || { overlayUrl: '', slots: defaultSlots(), name: 'Event' };
+      const activeSession = state.sessions[0];
+      const activeSessionTpl = state.templates.find((t) => t.id === activeSession?.templateId) || tpl;
+
+      const payload = {
+        eventName: activeSession?.name || activeSessionTpl.name || 'Event',
+        boothMode: state.boothMode,
+        allowTemplatePick: state.allowTemplatePick,
+        welcome: state.welcome,
+        countdownSec: Math.max(3, Math.min(10, Number(state.countdownSec) || 3)),
+        shots: 3,
+        canvas: { w: 1200, h: 1800 },
+        mirrorHalfToRight: true,
+        overlayUrl: activeSessionTpl.overlayUrl,
+        slots: activeSessionTpl.slots,
+        templates: state.templates,
+        sessions: state.sessions,
+      };
+
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+      const { error } = await sb.storage.from('booth-assets').upload('event-config.json', blob, {
+        contentType: 'application/json',
+        upsert: true,
+      });
+      if (error) return setStatus(error.message);
+      setStatus(msg);
+      renderAll();
+    }
+
+    async function loadCloud() {
+      setStatus('Syncing cloud...');
+      const url = `${window.BOOTH_ENV.SUPABASE_URL}/storage/v1/object/public/booth-assets/event-config.json?t=${Date.now()}`;
+      const res = await fetch(url);
+      if (res.ok) {
+        const cfg = await res.json();
+        state.boothMode = cfg.boothMode === 'classic' ? 'classic' : 'welcome';
+        state.allowTemplatePick = Boolean(cfg.allowTemplatePick);
+        state.countdownSec = Number(cfg.countdownSec) || 3;
+        state.welcome = { ...defaultWelcome(), ...(cfg.welcome || {}) };
+        if (Array.isArray(cfg.templates) && cfg.templates.length) state.templates = cfg.templates;
+        state.sessions = Array.isArray(cfg.sessions) ? cfg.sessions : [];
+      }
+      if (!state.templates.length) {
+        state.templates = [{ id: uid('tpl'), name: 'Frame 4R', overlayUrl: '', slots: defaultSlots() }];
+      }
+      if (!activeTplId || !state.templates.some((t) => t.id === activeTplId)) {
+        activeTplId = state.templates[0].id;
+      }
+
+      const { count } = await sb.from('print_jobs').select('*', { count: 'exact', head: true }).eq('status', 'printed');
+      document.getElementById('statPhotos').textContent = count || 0;
+      setStatus('');
+      renderAll();
+      await Promise.all([refreshLibrary(), refreshPrintConsole()]);
+    }
+
+    function renderWelcome() {
+      const w = state.welcome;
+      const img = document.getElementById('wPreviewImg');
+      const btn = document.getElementById('wDragBtn');
+      const fit = w.imgFit === 'contain' ? 'contain' : 'fill';
+      img.src = w.imageUrl || '';
+      img.style.display = w.imageUrl ? 'block' : 'none';
+      img.style.objectFit = fit;
+      img.style.transform = `translate(${w.imgX || 0}%, ${w.imgY || 0}%) scale(${w.imgScale || 1})`;
+
+      document.getElementById('wImgFit').value = fit;
+      document.getElementById('wImgScale').value = w.imgScale || 1;
+      document.getElementById('wImgScaleVal').textContent = Math.round((w.imgScale || 1) * 100) + '%';
+      document.getElementById('wBtnText').value = w.btnText;
+      document.getElementById('wBtnBg').value = w.btnBg;
+      document.getElementById('wBtnColor').value = w.btnColor;
+      document.getElementById('wBtnScale').value = w.btnScale;
+      document.getElementById('wScaleVal').textContent = Math.round(w.btnScale * 100) + '%';
+
+      const bgHex = w.btnBg || '#f4a7c8';
+      btn.textContent = w.btnText || 'Tap to Start';
+      btn.style.left = w.btnX + '%';
+      btn.style.top = w.btnY + '%';
+      btn.style.background = `linear-gradient(135deg, ${hexToRgba(bgHex, 0.72)}, ${hexToRgba(bgHex, 0.48)})`;
+      btn.style.color = w.btnColor;
+      btn.style.height = Math.round(48 * w.btnScale) + 'px';
+      btn.style.fontSize = Math.round(16 * w.btnScale) + 'px';
+    }
+
+    function renderSlots() {
+      const stage = document.getElementById('stage');
+      const overlayPreview = document.getElementById('overlayPreview');
+      const tpl = getActiveTpl();
+      if (!tpl) return;
+
+      overlayPreview.src = tpl.overlayUrl || '';
+      overlayPreview.style.display = tpl.overlayUrl ? 'block' : 'none';
+      stage.querySelectorAll('.slot').forEach((el) => el.remove());
+
+      tpl.slots.forEach((s, i) => {
+        [0, 600].forEach((offsetX, copyIdx) => {
+          const box = document.createElement('div');
+          box.className = 'slot' + (i === activeSlot ? ' active' : '');
+          box.style.left = ((s.x + offsetX) / SCALE) + 'px';
+          box.style.top = (s.y / SCALE) + 'px';
+          box.style.width = (s.w / SCALE) + 'px';
+          box.style.height = (s.h / SCALE) + 'px';
+          box.textContent = i + 1;
+
+          if (copyIdx === 0) {
+            const handle = document.createElement('div');
+            handle.className = 'handle';
+            box.appendChild(handle);
+
+            box.addEventListener('pointerdown', (e) => {
+              activeSlot = i;
+              const mode = e.target === handle ? 'resize' : 'move';
+              const startX = e.clientX, startY = e.clientY;
+              const orig = { ...tpl.slots[i] };
+              e.preventDefault();
+
+              const onMove = (ev) => {
+                const dx = (ev.clientX - startX) * SCALE;
+                const dy = (ev.clientY - startY) * SCALE;
+                if (mode === 'move') {
+                  tpl.slots[i].x = Math.max(0, Math.min(600 - orig.w, Math.round(orig.x + dx)));
+                  tpl.slots[i].y = Math.max(0, Math.min(1800 - orig.h, Math.round(orig.y + dy)));
+                } else {
+                  tpl.slots[i].w = Math.max(80, Math.min(600 - orig.x, Math.round(orig.w + dx)));
+                  tpl.slots[i].h = Math.max(80, Math.min(1800 - orig.y, Math.round(orig.h + dy)));
+                }
+                renderSlots();
+              };
+              const onUp = () => {
+                window.removeEventListener('pointermove', onMove);
+                window.removeEventListener('pointerup', onUp);
+              };
+              window.addEventListener('pointermove', onMove);
+              window.addEventListener('pointerup', onUp);
+            });
+          } else {
+            box.style.pointerEvents = 'none';
+            box.style.opacity = '0.55';
+          }
+          stage.insertBefore(box, overlayPreview);
+        });
+      });
+      document.getElementById('coords').textContent = JSON.stringify(tpl.slots, null, 2);
+    }
+
+    function sessionRowHtml(s) {
+      const tpl = state.templates.find((t) => t.id === s.templateId);
+      return `
+        <div class="item">
+          <div>
+            <strong>${s.name}</strong>
+            <div class="muted">${s.id} · ${tpl ? tpl.name : 'No template'}</div>
+          </div>
+          <div class="row">
+            <button class="alt" type="button" data-open-gal="${s.id}">Gallery</button>
+            <button class="alt" type="button" data-copy="${s.id}">Copy Link</button>
+            <a class="btn alt" href="${boothUrl(s.id)}" target="_blank">Open Booth</a>
+            <button class="danger" type="button" data-del="${s.id}">Delete</button>
+          </div>
+        </div>
+      `;
+    }
+
+    function wireSessionActions(root) {
+      root.querySelectorAll('[data-open-gal]').forEach((b) => { b.onclick = () => { activeGalleryFolder = b.dataset.openGal; showTab('print'); }; });
+      root.querySelectorAll('[data-copy]').forEach((b) => { b.onclick = async () => { await navigator.clipboard.writeText(boothUrl(b.dataset.copy)); setStatus('Booth link copied.'); }; });
+      root.querySelectorAll('[data-del]').forEach((b) => { b.onclick = () => { state.sessions = state.sessions.filter((x) => x.id !== b.dataset.del); persistCloud('Event deleted.'); }; });
+    }
+
+    function renderAll() {
+      document.getElementById('modeClassic').classList.toggle('active-pill', state.boothMode === 'classic');
+      document.getElementById('modeWelcome').classList.toggle('active-pill', state.boothMode === 'welcome');
+      const pickerBtn = document.getElementById('togglePickerBtn');
+      pickerBtn.textContent = `Customer Frame Picker: ${state.allowTemplatePick ? 'ON' : 'OFF'}`;
+      pickerBtn.classList.toggle('active-pill', state.allowTemplatePick);
+
+      document.getElementById('statSessions').textContent = state.sessions.length;
+      document.getElementById('statTemplates').textContent = state.templates.length;
+      document.getElementById('countdownSec').value = state.countdownSec;
+
+      const recentEl = document.getElementById('recentSessions');
+      recentEl.innerHTML = state.sessions.slice(0, 3).map(sessionRowHtml).join('') || '<div class="muted">No events created yet.</div>';
+      wireSessionActions(recentEl);
+
+      const listEl = document.getElementById('sessionList');
+      listEl.innerHTML = state.sessions.map(sessionRowHtml).join('') || '<div class="muted">Create your first event above.</div>';
+      wireSessionActions(listEl);
+
+      const tplOptions = state.templates.map((t) => `<option value="${t.id}">${t.name}</option>`).join('');
+      document.getElementById('newSessionTpl').innerHTML = tplOptions;
+      document.getElementById('tplSelect').innerHTML = tplOptions;
+      document.getElementById('tplSelect').value = activeTplId;
+
+      const tpl = getActiveTpl();
+      if (tpl) document.getElementById('tplName').value = tpl.name;
+      renderSlots();
+      renderWelcome();
+      renderLibraries();
+    }
+
+    async function syncAuth() {
+      const { data: { session } } = await sb.auth.getSession();
+      document.getElementById('loginView').style.display = session ? 'none' : 'flex';
+      document.getElementById('appView').style.display = session ? 'flex' : 'none';
+      if (session) {
+        document.getElementById('userEmail').textContent = session.user.email || '';
+        await loadCloud();
+      }
+    }
+
+    document.querySelectorAll('.nav').forEach((b) => { b.onclick = () => showTab(b.dataset.tab); });
+    document.querySelectorAll('[data-jump]').forEach((b) => { b.onclick = () => showTab(b.dataset.jump); });
+    document.getElementById('copyPairBtn').onclick = async () => {
+      if (!activeAgent?.pairCode) return setStatus('No active pair code.');
+      await navigator.clipboard.writeText(activeAgent.pairCode);
+      setStatus(`Pair code ${activeAgent.pairCode} copied.`);
+    };
+    document.getElementById('refreshPrintBtn').onclick = refreshPrintConsole;
+
+    document.getElementById('copySelectedLinksBtn').onclick = async () => {
+      await navigator.clipboard.writeText(Array.from(selectedGalleryUrls).join('\n'));
+      setStatus(`Copied ${selectedGalleryUrls.size} photo link(s)!`);
+    };
+    document.getElementById('waSelectedBtn').onclick = () => {
+      const text = encodeURIComponent(`Here are your Callas Photobooth photos:\n\n${Array.from(selectedGalleryUrls).join('\n')}`);
+      window.open(`https://wa.me/?text=${text}`, '_blank');
+    };
+    document.getElementById('clearSelectionBtn').onclick = () => {
+      selectedGalleryUrls.clear();
+      updateBatchBar();
+      refreshSoftcopyGallery();
+    };
+
+    document.getElementById('loginBtn').onclick = async () => {
+      const { error } = await sb.auth.signInWithPassword({
+        email: document.getElementById('email').value.trim(),
+        password: document.getElementById('password').value,
+      });
+      document.getElementById('loginMsg').textContent = error ? error.message : '';
+      await syncAuth();
+    };
+    document.getElementById('logoutBtn').onclick = async () => { stopPreviewCam(); await sb.auth.signOut(); await syncAuth(); };
+
+    document.getElementById('modeClassic').onclick = () => { state.boothMode = 'classic'; persistCloud('Mode: Classic Camera.'); };
+    document.getElementById('modeWelcome').onclick = () => { state.boothMode = 'welcome'; persistCloud('Mode: Welcome Screen.'); };
+    document.getElementById('togglePickerBtn').onclick = () => { state.allowTemplatePick = !state.allowTemplatePick; persistCloud('Updated Frame Picker setting.'); };
+    document.getElementById('syncBtn').onclick = loadCloud;
+
+    document.getElementById('createSessionBtn').onclick = () => {
+      const name = document.getElementById('newSessionName').value.trim();
+      if (!name) return setStatus('Please enter an event name first.');
+      const templateId = document.getElementById('newSessionTpl').value;
+      state.sessions.unshift({ id: uid('ses'), name, templateId, createdAt: new Date().toISOString() });
+      document.getElementById('newSessionName').value = '';
+      persistCloud('Event created.');
+    };
+
+    document.getElementById('tplSelect').onchange = (e) => { activeTplId = e.target.value; renderAll(); };
+    document.getElementById('newTplBtn').onclick = () => {
+      const t = { id: uid('tpl'), name: `Frame ${state.templates.length + 1}`, overlayUrl: '', slots: defaultSlots() };
+      state.templates.push(t);
+      activeTplId = t.id;
+      renderAll();
+    };
+    document.getElementById('delTplBtn').onclick = () => {
+      if (state.templates.length <= 1) return setStatus('At least one template is required.');
+      const tpl = getActiveTpl();
+      if (!tpl || !confirm(`Delete template "${tpl.name}"?`)) return;
+      state.templates = state.templates.filter((t) => t.id !== tpl.id);
+      activeTplId = state.templates[0].id;
+      persistCloud('Template deleted.');
+    };
+
+    document.getElementById('frameFile').onchange = async (e) => {
+      const file = e.target.files[0];
+      const tpl = getActiveTpl();
+      if (!file || !tpl) return;
+      setStatus('Uploading 4R frame...');
+      const path = `frame-${Date.now()}.png`;
+      const { error } = await sb.storage.from('booth-assets').upload(path, file, { contentType: file.type || 'image/png' });
+      if (error) return setStatus(error.message);
+      tpl.overlayUrl = sb.storage.from('booth-assets').getPublicUrl(path).data.publicUrl;
+      renderSlots();
+      await refreshLibrary();
+      setStatus('Frame uploaded.');
+    };
+
+    document.querySelectorAll('[data-pick]').forEach((b) => { b.onclick = () => { activeSlot = Number(b.dataset.pick); renderSlots(); }; });
+    document.querySelectorAll('[data-ratio]').forEach((b) => {
+      b.onclick = () => {
+        const tpl = getActiveTpl();
+        if (tpl) { tpl.slots[activeSlot].h = Math.round(tpl.slots[activeSlot].w / Number(b.dataset.ratio)); renderSlots(); }
+      };
+    });
+
+    document.getElementById('saveTplBtn').onclick = () => {
+      const tpl = getActiveTpl();
+      if (!tpl || !tpl.overlayUrl) return setStatus('Upload or select a 4R PNG frame first.');
+      tpl.name = document.getElementById('tplName').value.trim() || 'Frame 4R';
+      state.countdownSec = Number(document.getElementById('countdownSec').value) || 3;
+      persistCloud('Template saved.');
+    };
+
+    document.getElementById('toggleCamBtn').onclick = async () => {
+      if (previewStream) return stopPreviewCam();
+      previewStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user' }, audio: false });
+      const v = document.getElementById('wCamVideo');
+      v.srcObject = previewStream;
+      await v.play();
+      v.style.display = 'block';
+      document.getElementById('toggleCamBtn').textContent = 'Stop Live Cam';
+    };
+
+    document.getElementById('welcomeFile').onchange = async (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const ext = file.type === 'image/jpeg' ? 'jpg' : 'png';
+      const path = `welcome-${Date.now()}.${ext}`;
+      const { error } = await sb.storage.from('booth-assets').upload(path, file, { contentType: file.type || 'image/png' });
+      if (error) return setStatus(error.message);
+      state.welcome.imageUrl = sb.storage.from('booth-assets').getPublicUrl(path).data.publicUrl;
+      renderWelcome();
+      await refreshLibrary();
+    };
+
+    document.getElementById('resetWelcomeImg').onclick = () => { state.welcome.imgX = 0; state.welcome.imgY = 0; state.welcome.imgScale = 1; renderWelcome(); };
+    document.getElementById('clearWelcomeImg').onclick = () => { state.welcome.imageUrl = ''; renderWelcome(); renderLibraries(); };
+    document.getElementById('wImgFit').onchange = (e) => { state.welcome.imgFit = e.target.value; renderWelcome(); };
+    document.getElementById('wImgScale').oninput = (e) => { state.welcome.imgScale = Number(e.target.value); renderWelcome(); };
+    document.getElementById('wBtnText').oninput = (e) => { state.welcome.btnText = e.target.value; renderWelcome(); };
+    document.getElementById('wBtnBg').oninput = (e) => { state.welcome.btnBg = e.target.value; renderWelcome(); };
+    document.getElementById('wBtnColor').oninput = (e) => { state.welcome.btnColor = e.target.value; renderWelcome(); };
+    document.getElementById('wBtnScale').oninput = (e) => { state.welcome.btnScale = Number(e.target.value); renderWelcome(); };
+
+    document.getElementById('wPreviewImg').addEventListener('pointerdown', (e) => {
+      const rect = document.getElementById('wStage').getBoundingClientRect();
+      const startX = e.clientX, startY = e.clientY, origX = state.welcome.imgX || 0, origY = state.welcome.imgY || 0;
+      e.preventDefault();
+      const move = (ev) => {
+        state.welcome.imgX = Math.round(Math.max(-50, Math.min(50, origX + ((ev.clientX - startX) / rect.width) * 100)) * 10) / 10;
+        state.welcome.imgY = Math.round(Math.max(-50, Math.min(50, origY + ((ev.clientY - startY) / rect.height) * 100)) * 10) / 10;
+        renderWelcome();
+      };
+      const up = () => { window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); };
+      window.addEventListener('pointermove', move);
+      window.addEventListener('pointerup', up);
+    });
+
+    document.getElementById('wDragBtn').addEventListener('pointerdown', (e) => {
+      const rect = document.getElementById('wStage').getBoundingClientRect();
+      e.preventDefault();
+      const move = (ev) => {
+        state.welcome.btnX = Math.round(Math.max(10, Math.min(90, ((ev.clientX - rect.left) / rect.width) * 100)));
+        state.welcome.btnY = Math.round(Math.max(12, Math.min(88, ((ev.clientY - rect.top) / rect.height) * 100)));
+        renderWelcome();
+      };
+      const up = () => { window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); };
+      window.addEventListener('pointermove', move);
+      window.addEventListener('pointerup', up);
+    });
+
+    document.getElementById('saveWelcomeBtn').onclick = () => { state.boothMode = 'welcome'; persistCloud('Welcome Screen saved.'); };
+
+    if (location.hash === '#welcome') showTab('welcome');
+    if (location.hash === '#template') showTab('template');
+    if (location.hash === '#print') showTab('print');
+    syncAuth();
+  </script>
+</body>
+</html>
