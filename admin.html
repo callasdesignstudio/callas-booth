@@ -111,7 +111,6 @@
     .item:first-child { border-top: 0; padding-top: 0; }
     .muted { font-size: 12px; color: var(--muted); font-weight: 500; }
 
-    /* Freeform Stage */
     .stage {
       position: relative;
       width: 400px;
@@ -127,12 +126,12 @@
     .stage.picking-color .slot { pointer-events: none; opacity: 0.35; }
     .stage img { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 2; object-fit: fill; }
     .slot {
-      position: absolute; border: 2px dashed #d94e8f; background: rgba(217, 78, 143, 0.22);
+      position: absolute; border: 2.5px dashed #d94e8f; background: rgba(217, 78, 143, 0.24);
       cursor: move; display: flex; flex-direction: column; align-items: center; justify-content: center;
       font-weight: 800; color: #8c2352; z-index: 5; font-size: 14px; text-align: center;
     }
-    .slot.active { border-style: solid; background: rgba(217, 78, 143, 0.36); box-shadow: 0 0 0 2px #fff; z-index: 6; }
-    .slot small { font-size: 10px; background: rgba(255,255,255,0.85); padding: 1px 6px; border-radius: 99px; margin-top: 2px; }
+    .slot.active { border-style: solid; background: rgba(217, 78, 143, 0.38); box-shadow: 0 0 0 2px #fff; z-index: 6; }
+    .slot small { font-size: 10px; background: rgba(255,255,255,0.9); padding: 1px 6px; border-radius: 99px; margin-top: 2px; }
     .handle { position: absolute; right: -7px; bottom: -7px; width: 15px; height: 15px; background: #d94e8f; border: 2px solid #fff; border-radius: 50%; cursor: nwse-resize; }
 
     .coord-editor {
@@ -165,7 +164,6 @@
       border: 1.5px solid rgba(255,255,255,0.68);
     }
 
-    /* Compact & Dedicated Full Frame Library Grids */
     .gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 8px; margin-top: 8px; max-height: 200px; overflow-y: auto; }
     .gal-item { border: 2px solid #efd5e2; border-radius: 14px; padding: 4px; background: #fff; display: flex; flex-direction: column; gap: 4px; }
     .gal-item.selected { border-color: #d94e8f; background: #ffe8f3; }
@@ -252,7 +250,7 @@
           <div class="topbar">
             <div>
               <h1>Dashboard</h1>
-              <div class="muted">Manage live events, 4R templates, print station & booth mode.</div>
+              <div class="muted">Manage live events, 4R templates, Welcome Screen presets & print station.</div>
             </div>
             <button class="alt" id="syncBtn">↻ Sync Cloud</button>
           </div>
@@ -298,7 +296,7 @@
 
           <div class="card">
             <div style="font-weight:800;margin-bottom:4px;">Booth Screen Mode</div>
-            <div class="muted" style="margin-bottom:12px;">Welcome Screen shows your poster & Tap to Start button first. If an event has more than 1 template assigned, customers can choose their favorite frame right after tapping Start!</div>
+            <div class="muted" style="margin-bottom:12px;">Welcome Screen shows your event's Welcome Poster & Tap to Start button first. If an event has multiple 4R frames enabled, customers can pick their frame after tapping Start!</div>
             <div class="row">
               <button class="alt" id="modeClassic">Classic Camera</button>
               <button class="alt" id="modeWelcome">Welcome Screen</button>
@@ -359,27 +357,35 @@
         <!-- EVENTS -->
         <section id="tab-sesi" style="display:none;">
           <h1>Events</h1>
-          <p class="sub">Create an event and choose which 4R template(s) customers can select after tapping Start on the iPad.</p>
+          <p class="sub">For each event, choose which <b>Welcome Screen</b> to show first and which <b>4R Photo Strip Frame(s)</b> customers can pick!</p>
           <div class="card">
-            <label style="margin-top:0;">Event Name</label>
             <div class="row">
-              <input id="newSessionName" placeholder="e.g. LAND & SURVEY MIRI 80's NIGHT" style="flex:1;min-width:240px;" />
-              <button id="createSessionBtn">+ Create Event</button>
+              <div style="flex:2;min-width:220px;">
+                <label style="margin-top:0;">Event Name</label>
+                <input id="newSessionName" placeholder="e.g. LAND & SURVEY MIRI 80's NIGHT" />
+              </div>
+              <div style="flex:1;min-width:200px;">
+                <label style="margin-top:0;">🎀 Welcome Screen Preset</label>
+                <select id="newSessionWelcomeSel"></select>
+              </div>
+              <div style="align-self:flex-end;">
+                <button id="createSessionBtn">+ Create Event</button>
+              </div>
             </div>
-            <label>Select Template(s) Available for This Event</label>
+            <label>🖼️ Select 4R Photo Strip Frame(s) for This Event (Tick 1 or more)</label>
             <div class="tpl-checklist" id="newSessionTplChecks"></div>
           </div>
           <div class="card" id="sessionList"></div>
         </section>
 
-        <!-- 4R TEMPLATES -->
+        <!-- 4R TEMPLATES (AUTO-DETECT BOXES BY COLOR PICKER) -->
         <section id="tab-template" style="display:none;">
           <h1>4R Templates</h1>
-          <p class="sub">Upload your 4R frame (PNG/JPG), place every photo box freely, and use the Color Picker to punch holes.</p>
+          <p class="sub">Upload your 4R frame, pick the photo box color, and click <b>Auto-Detect Boxes</b> to place all photo slots automatically!</p>
 
           <div class="grid2">
             <div class="card">
-              <label>Select Template</label>
+              <label>Select 4R Template</label>
               <select id="tplSelect"></select>
               <div class="row" style="margin-top:8px;">
                 <button class="alt" id="newTplBtn" type="button">+ New Template</button>
@@ -417,13 +423,14 @@
               <label>Upload 4R PNG/JPG Frame</label>
               <input id="frameFile" type="file" accept="image/png,image/jpeg,image/webp" />
 
+              <!-- AUTO-DETECT PHOTO BOXES BY COLOR -->
               <div style="margin-top:12px;padding:12px;border-radius:16px;background:#fff0f7;border:1.5px solid #efd5e2;">
-                <div style="font-weight:800;font-size:13px;color:var(--accent-dark);">✨ Color Picker Hole Puncher (Lubangi Frame)</div>
-                <div class="muted" style="margin:3px 0 8px;">Pick the box color on your frame or click <b>Pick from Frame</b>, then click <b>Cutout Holes</b>.</div>
+                <div style="font-weight:800;font-size:13px;color:var(--accent-dark);">✨ Auto-Detect Photo Boxes (Tak Perlu Ejas Manual)</div>
+                <div class="muted" style="margin:3px 0 8px;">Klik <b>🎯 Pick from Frame</b> pada kotak gambar di sebelah kanan, kemudian tekan <b>Auto-Detect Boxes</b> untuk terus letak semua kotak!</div>
                 <div class="row" style="gap:8px;">
-                  <input type="color" id="holeColorPicker" value="#d0d7de" style="width:54px;flex:0 0 54px;" title="Choose hole color" />
+                  <input type="color" id="holeColorPicker" value="#d0d7de" style="width:54px;flex:0 0 54px;" title="Warna kotak gambar" />
                   <button type="button" class="alt" id="eyedropperBtn" style="flex:1;padding:9px 10px;font-size:12px;">🎯 Pick from Frame</button>
-                  <button type="button" id="punchHolesBtn" style="padding:9px 12px;font-size:12px;">Cutout Holes</button>
+                  <button type="button" id="autoDetectBtn" style="padding:9px 12px;font-size:12px;">✨ Auto-Detect Boxes</button>
                 </div>
                 <div class="row" style="margin-top:8px;">
                   <span class="muted">Color Tolerance: <b id="tolVal">35</b></span>
@@ -437,7 +444,7 @@
               </div>
               <div class="gallery" id="frameLibrary"></div>
 
-              <label>Select Box to Position / Resize</label>
+              <label>Select Box to Fine-Tune / Assign Pose</label>
               <div class="row" id="shotPickRow"></div>
 
               <div class="coord-editor">
@@ -473,7 +480,7 @@
                 </div>
               </div>
 
-              <button id="saveTplBtn" style="width:100%;margin-top:14px;">Save Template</button>
+              <button id="saveTplBtn" style="width:100%;margin-top:14px;">Save 4R Template</button>
             </div>
 
             <div class="card" style="display:flex;flex-direction:column;align-items:center;overflow-x:auto;">
@@ -487,11 +494,21 @@
 
         <!-- WELCOME SCREEN -->
         <section id="tab-welcome" style="display:none;">
-          <h1>Welcome Screen</h1>
-          <p class="sub">Drag the poster to adjust framing and drag the glass Tap to Start button.</p>
+          <h1>Welcome Screen Presets</h1>
+          <p class="sub">Create multiple Welcome Screen designs so each Event can have its own custom poster & button position!</p>
 
           <div class="grid2">
             <div class="card">
+              <label>Select Welcome Screen Preset</label>
+              <select id="welcomePresetSelect"></select>
+              <div class="row" style="margin-top:8px;">
+                <button class="alt" id="newWelcomePresetBtn" type="button">+ New Welcome Preset</button>
+                <button class="danger" id="delWelcomePresetBtn" type="button">Delete</button>
+              </div>
+
+              <label>Preset Name</label>
+              <input id="welcomePresetName" value="Default Welcome" />
+
               <label>Upload Welcome Frame (Transparent PNG / JPG)</label>
               <input id="welcomeFile" type="file" accept="image/png,image/jpeg,image/webp" />
               <div class="row" style="margin-top:8px;">
@@ -532,7 +549,7 @@
               <label>Button Size (<span id="wScaleVal">100%</span>)</label>
               <input id="wBtnScale" type="range" min="0.7" max="1.6" step="0.05" value="1" />
 
-              <button id="saveWelcomeBtn" style="width:100%;margin-top:14px;">Save Welcome Screen</button>
+              <button id="saveWelcomeBtn" style="width:100%;margin-top:14px;">Save Welcome Preset</button>
             </div>
 
             <div class="card">
@@ -545,7 +562,7 @@
           </div>
         </section>
 
-        <!-- NEW TAB: FRAME LIBRARY (ALL UPLOADED 4R PHOTO STRIP FRAMES & WELCOME POSTERS) -->
+        <!-- FRAME LIBRARY -->
         <section id="tab-library" style="display:none;">
           <div class="topbar">
             <div>
@@ -561,7 +578,7 @@
             <div class="row" style="justify-content:space-between;margin-bottom:8px;">
               <div>
                 <h2 style="margin:0;font-size:18px;color:var(--accent-dark);">🖼️ 4R Photo Strip Frames (<span id="libFrameCount">0</span>)</h2>
-                <div class="muted">Click "Use in 4R Template" to apply any frame to your active template, or "+ Create Template from Frame".</div>
+                <div class="muted">Click "Use in Template" to apply any frame to your active template, or "+ New" to create a new template.</div>
               </div>
               <label class="btn" style="margin:0;cursor:pointer;">
                 + Upload 4R Frame
@@ -575,7 +592,7 @@
             <div class="row" style="justify-content:space-between;margin-bottom:8px;">
               <div>
                 <h2 style="margin:0;font-size:18px;color:var(--accent-dark);">🎀 Welcome Screen Posters (<span id="libWelcomeCount">0</span>)</h2>
-                <div class="muted">Click "Use as Welcome Screen" to set it as the iPad start screen background.</div>
+                <div class="muted">Click "Use in Welcome" or "+ New" to assign this poster.</div>
               </div>
               <label class="btn" style="margin:0;cursor:pointer;">
                 + Upload Welcome Poster
@@ -615,7 +632,9 @@
       });
     };
 
-    const defaultWelcome = () => ({
+    const defaultWelcomePreset = (id = 'wel_default', name = 'Default Welcome') => ({
+      id,
+      name,
       imageUrl: '', imgFit: 'fill', imgX: 0, imgY: 0, imgScale: 1,
       btnText: 'Tap to Start', btnBg: '#f4a7c8', btnColor: '#22121a',
       btnX: 50, btnY: 78, btnScale: 1,
@@ -624,12 +643,13 @@
     let state = {
       boothMode: 'welcome',
       countdownSec: 3,
-      welcome: defaultWelcome(),
+      welcomePresets: [],
       templates: [],
       sessions: [],
     };
     let library = { frames: [], welcomes: [] };
     let activeTplId = '';
+    let activeWelcomeId = '';
     let activeSlot = 0;
     let isEyedropperActive = false;
     let previewStream = null;
@@ -643,6 +663,7 @@
     const statusEl = document.getElementById('status');
     const setStatus = (m) => { statusEl.textContent = m; };
     const uid = (p) => `${p}_${Math.random().toString(16).slice(2, 10)}${Date.now().toString(16).slice(-4)}`;
+
     const getActiveTpl = () => {
       const t = state.templates.find((x) => x.id === activeTplId) || state.templates[0];
       if (t) {
@@ -654,6 +675,17 @@
       }
       return t;
     };
+
+    const getActiveWelcome = () => {
+      let w = state.welcomePresets.find((x) => x.id === activeWelcomeId) || state.welcomePresets[0];
+      if (!w) {
+        w = defaultWelcomePreset();
+        state.welcomePresets.push(w);
+        activeWelcomeId = w.id;
+      }
+      return w;
+    };
+
     const boothUrl = (sessionId) => new URL(`./index.html?session=${encodeURIComponent(sessionId)}`, location.href).href;
 
     function hexToRgba(hex, alpha) {
@@ -936,7 +968,6 @@
       setStatus(`✓ Selesai sync ${sent} gambar ke folder Google Drive!`);
     };
 
-    // Helper: Safely load an image as a Blob first so Canvas never hits CORS taint!
     async function loadSafeCanvasImage(url) {
       const cleanUrl = url + (url.includes('?') ? '&' : '?') + 't=' + Date.now();
       const res = await fetch(cleanUrl);
@@ -956,7 +987,7 @@
       const stage = document.getElementById('stage');
       stage.classList.toggle('picking-color', isEyedropperActive);
       document.getElementById('eyedropperBtn').classList.toggle('active-pill', isEyedropperActive);
-      setStatus(isEyedropperActive ? '🎯 Click directly on the colored photo box in the frame preview!' : '');
+      setStatus(isEyedropperActive ? '🎯 Klik terus pada kotak berwarna di atas frame sebelah kanan!' : '');
     };
 
     document.getElementById('stage').addEventListener('click', async (e) => {
@@ -985,7 +1016,7 @@
         const px = ctx.getImageData(Math.floor(relX * (cw - 1)), Math.floor(relY * (ch - 1)), 1, 1).data;
         const hex = '#' + [px[0], px[1], px[2]].map((v) => v.toString(16).padStart(2, '0')).join('');
         document.getElementById('holeColorPicker').value = hex;
-        setStatus(`✓ Picked color ${hex.toUpperCase()}! Now click "Cutout Holes".`);
+        setStatus(`✓ Warna ${hex.toUpperCase()} dipilih! Sekarang tekan "✨ Auto-Detect Boxes".`);
       } catch (err) {
         setStatus(err.message);
       } finally {
@@ -999,14 +1030,19 @@
       document.getElementById('tolVal').textContent = e.target.value;
     };
 
-    document.getElementById('punchHolesBtn').onclick = async () => {
+    // AUTO-DETECT RECTANGULAR PHOTO BOXES FROM FRAME COLOR (NO PUNCHING HOLES!)
+    document.getElementById('autoDetectBtn').onclick = async () => {
       const tpl = getActiveTpl();
-      if (!tpl || !tpl.overlayUrl) return setStatus('Upload a frame image first.');
-      setStatus('Punching transparent holes...');
+      if (!tpl || !tpl.overlayUrl) return setStatus('Upload frame gambar dahulu.');
+      setStatus('🔍 Sedang mengesan kedudukan & saiz kotak gambar secara automatik...');
 
       const isLandscape = tpl.orientation === 'landscape';
       const cw = isLandscape ? 1800 : 1200;
       const ch = isLandscape ? 1200 : 1800;
+
+      // Scan on a fast 1/3 scale canvas (600x400 or 400x600)
+      const sw = Math.floor(cw / SCALE);
+      const sh = Math.floor(ch / SCALE);
 
       const hex = document.getElementById('holeColorPicker').value;
       const tr = parseInt(hex.slice(1, 3), 16);
@@ -1017,37 +1053,88 @@
       try {
         const { img, objUrl } = await loadSafeCanvasImage(tpl.overlayUrl);
         const c = document.createElement('canvas');
-        c.width = cw;
-        c.height = ch;
+        c.width = sw;
+        c.height = sh;
         const ctx = c.getContext('2d');
-        ctx.drawImage(img, 0, 0, cw, ch);
+        ctx.drawImage(img, 0, 0, sw, sh);
         URL.revokeObjectURL(objUrl);
 
-        tpl.slots.forEach((s) => {
-          const pad = 6;
-          const x = Math.max(0, s.x - pad);
-          const y = Math.max(0, s.y - pad);
-          const w = Math.min(cw - x, s.w + pad * 2);
-          const h = Math.min(ch - y, s.h + pad * 2);
-          const imgData = ctx.getImageData(x, y, w, h);
-          const d = imgData.data;
+        const imgData = ctx.getImageData(0, 0, sw, sh).data;
+        const mask = new Uint8Array(sw * sh);
 
-          for (let i = 0; i < d.length; i += 4) {
-            const dist = Math.hypot(d[i] - tr, d[i + 1] - tg, d[i + 2] - tb);
-            if (dist <= tol) d[i + 3] = 0;
+        for (let i = 0; i < sw * sh; i++) {
+          const p = i * 4;
+          const dist = Math.hypot(imgData[p] - tr, imgData[p + 1] - tg, imgData[p + 2] - tb);
+          if (dist <= tol) mask[i] = 1;
+        }
+
+        // Connected-components flood fill to find bounding boxes of all colored regions
+        const visited = new Uint8Array(sw * sh);
+        const foundRects = [];
+        const stack = new Int32Array(sw * sh);
+
+        for (let y = 0; y < sh; y++) {
+          for (let x = 0; x < sw; x++) {
+            const startIdx = y * sw + x;
+            if (!mask[startIdx] || visited[startIdx]) continue;
+
+            let minX = x, maxX = x, minY = y, maxY = y, area = 0;
+            let top = 0;
+            stack[top++] = startIdx;
+            visited[startIdx] = 1;
+
+            while (top > 0) {
+              const cur = stack[--top];
+              const cx = cur % sw;
+              const cy = (cur / sw) | 0;
+              area++;
+              if (cx < minX) minX = cx;
+              if (cx > maxX) maxX = cx;
+              if (cy < minY) minY = cy;
+              if (cy > maxY) maxY = cy;
+
+              // 4-neighbors
+              if (cx > 0 && mask[cur - 1] && !visited[cur - 1]) { visited[cur - 1] = 1; stack[top++] = cur - 1; }
+              if (cx + 1 < sw && mask[cur + 1] && !visited[cur + 1]) { visited[cur + 1] = 1; stack[top++] = cur + 1; }
+              if (cy > 0 && mask[cur - sw] && !visited[cur - sw]) { visited[cur - sw] = 1; stack[top++] = cur - sw; }
+              if (cy + 1 < sh && mask[cur + sw] && !visited[cur + sw]) { visited[cur + sw] = 1; stack[top++] = cur + sw; }
+            }
+
+            const bw = maxX - minX + 1;
+            const bh = maxY - minY + 1;
+            // Filter out tiny specks/text (must be at least 45x45 preview px and rectangular fill > 55%)
+            if (bw >= 45 && bh >= 45 && area > bw * bh * 0.55) {
+              foundRects.push({
+                x: minX * SCALE,
+                y: minY * SCALE,
+                w: bw * SCALE,
+                h: bh * SCALE,
+                area
+              });
+            }
           }
-          ctx.putImageData(imgData, x, y);
-        });
+        }
 
-        const blob = await new Promise((r) => c.toBlob(r, 'image/png'));
-        const path = `frame-cutout-${Date.now()}.png`;
-        const { error } = await sb.storage.from('booth-assets').upload(path, blob, { contentType: 'image/png' });
-        if (error) return setStatus(error.message);
+        if (!foundRects.length) {
+          return setStatus('Tiada kotak dikesan. Cuba klik "🎯 Pick from Frame" terus pada kotak gambar atau naikkan Color Tolerance.');
+        }
 
-        tpl.overlayUrl = sb.storage.from('booth-assets').getPublicUrl(path).data.publicUrl;
+        // Sort top-to-bottom, then left-to-right
+        foundRects.sort((a, b) => (Math.abs(a.y - b.y) > 40 ? a.y - b.y : a.x - b.x));
+
+        const halfCount = Math.max(1, Math.ceil(foundRects.length / 2));
+        tpl.slots = foundRects.map((r, idx) => ({
+          x: r.x,
+          y: r.y,
+          w: r.w,
+          h: r.h,
+          poseIndex: idx % halfCount
+        }));
+
+        activeSlot = 0;
+        document.getElementById('tplSlotCount').value = String(tpl.slots.length);
         renderSlots();
-        await refreshLibrary();
-        setStatus('✨ Holes punched cleanly! Click Save Template to keep.');
+        setStatus(`✨ Berjaya kesan & susun ${tpl.slots.length} kotak gambar secara automatik! Klik Save 4R Template.`);
       } catch (err) {
         setStatus(err.message);
       }
@@ -1066,10 +1153,10 @@
       const toUrl = (name) => sb.storage.from('booth-assets').getPublicUrl(name).data.publicUrl;
       library.frames = data
         .filter((f) => /^frame-.*\.(png|jpg|jpeg|webp)$/i.test(f.name))
-        .map((f) => ({ name: f.name, url: toUrl(f.name), createdAt: f.created_at || '' }));
+        .map((f) => ({ name: f.name, url: toUrl(f.name) }));
       library.welcomes = data
         .filter((f) => /^welcome-.*\.(png|jpg|jpeg|webp)$/i.test(f.name))
-        .map((f) => ({ name: f.name, url: toUrl(f.name), createdAt: f.created_at || '' }));
+        .map((f) => ({ name: f.name, url: toUrl(f.name) }));
       renderLibraries();
     }
 
@@ -1077,15 +1164,15 @@
       if (!confirm(`Permanently delete ${name}?`)) return;
       await sb.storage.from('booth-assets').remove([name]);
       if (kind === 'frame') state.templates.forEach((t) => { if (t.overlayUrl?.includes(name)) t.overlayUrl = ''; });
-      else if (state.welcome.imageUrl?.includes(name)) state.welcome.imageUrl = '';
+      else state.welcomePresets.forEach((w) => { if (w.imageUrl?.includes(name)) w.imageUrl = ''; });
       await refreshLibrary();
-      await persistCloud('Frame deleted.');
+      await persistCloud('File deleted.');
     }
 
     function renderLibraries() {
       const tpl = getActiveTpl();
+      const wel = getActiveWelcome();
 
-      // 1. Compact sidebar thumbnails inside 4R Templates tab
       const frameEl = document.getElementById('frameLibrary');
       frameEl.innerHTML = library.frames.length
         ? library.frames.map((item) => `
@@ -1099,65 +1186,49 @@
       frameEl.querySelectorAll('[data-use-frame]').forEach((img) => {
         img.onclick = () => {
           const cur = getActiveTpl();
-          if (cur) {
-            cur.overlayUrl = img.dataset.useFrame;
-            renderSlots();
-            renderLibraries();
-            setStatus('Frame applied to template.');
-          }
+          if (cur) { cur.overlayUrl = img.dataset.useFrame; renderSlots(); renderLibraries(); }
         };
       });
 
-      // 2. Compact sidebar thumbnails inside Welcome Screen tab
       const welcomeEl = document.getElementById('welcomeLibrary');
       welcomeEl.innerHTML = library.welcomes.length
         ? library.welcomes.map((item) => `
-            <div class="gal-item wide ${state.welcome.imageUrl === item.url ? 'selected' : ''}">
+            <div class="gal-item wide ${wel?.imageUrl === item.url ? 'selected' : ''}">
               <img src="${item.url}" data-use-welcome="${item.url}" />
               <button class="gal-del" type="button" data-del-kind="welcome" data-del-name="${item.name}">Delete</button>
             </div>
           `).join('')
-        : '<div class="muted">No saved welcome frames yet.</div>';
+        : '<div class="muted">No saved welcome posters yet.</div>';
 
       welcomeEl.querySelectorAll('[data-use-welcome]').forEach((img) => {
         img.onclick = () => {
-          state.welcome.imageUrl = img.dataset.useWelcome;
+          const curW = getActiveWelcome();
+          curW.imageUrl = img.dataset.useWelcome;
           renderWelcome();
           renderLibraries();
-          setStatus('Welcome screen poster selected.');
         };
       });
 
-      // 3. DEDICATED FULL TAB: Frame Library (4R Photo Strip Frames + Welcome Screen Posters)
       document.getElementById('libFrameCount').textContent = library.frames.length;
       const fullFrameGrid = document.getElementById('fullFrameLibGrid');
       fullFrameGrid.innerHTML = library.frames.length
-        ? library.frames.map((item) => {
-            const isActive = tpl?.overlayUrl === item.url;
-            return `
-              <div class="lib-card ${isActive ? 'active-card' : ''}">
-                <img src="${item.url}" alt="${item.name}" loading="lazy" />
-                <div class="muted" style="word-break:break-all;">${item.name}</div>
-                <div class="row" style="justify-content:space-between;">
-                  <button type="button" data-lib-apply-frame="${item.url}" style="flex:1;padding:7px 10px;font-size:12px;">Use in Template</button>
-                  <button type="button" class="alt" data-lib-new-tpl="${item.url}" style="padding:7px 9px;font-size:12px;" title="Create new template with this frame">+ New</button>
-                  <button type="button" class="danger" data-del-kind="frame" data-del-name="${item.name}" style="padding:7px 9px;font-size:12px;">Delete</button>
-                </div>
+        ? library.frames.map((item) => `
+            <div class="lib-card ${tpl?.overlayUrl === item.url ? 'active-card' : ''}">
+              <img src="${item.url}" alt="${item.name}" loading="lazy" />
+              <div class="muted" style="word-break:break-all;">${item.name}</div>
+              <div class="row" style="justify-content:space-between;">
+                <button type="button" data-lib-apply-frame="${item.url}" style="flex:1;padding:7px 10px;font-size:12px;">Use in Template</button>
+                <button type="button" class="alt" data-lib-new-tpl="${item.url}" style="padding:7px 9px;font-size:12px;">+ New</button>
+                <button type="button" class="danger" data-del-kind="frame" data-del-name="${item.name}" style="padding:7px 9px;font-size:12px;">Delete</button>
               </div>
-            `;
-          }).join('')
-        : '<div class="muted">No 4R photo strip frames uploaded yet. Click "+ Upload 4R Frame" above!</div>';
+            </div>
+          `).join('')
+        : '<div class="muted">No 4R photo strip frames uploaded yet.</div>';
 
       fullFrameGrid.querySelectorAll('[data-lib-apply-frame]').forEach((btn) => {
         btn.onclick = () => {
           const cur = getActiveTpl();
-          if (cur) {
-            cur.overlayUrl = btn.dataset.libApplyFrame;
-            showTab('template');
-            renderSlots();
-            renderLibraries();
-            setStatus('Frame loaded into 4R Template editor.');
-          }
+          if (cur) { cur.overlayUrl = btn.dataset.libApplyFrame; showTab('template'); renderSlots(); renderLibraries(); }
         };
       });
 
@@ -1168,47 +1239,49 @@
           probe.src = url;
           await new Promise((r) => { probe.onload = r; probe.onerror = r; });
           const orient = (probe.naturalWidth || 0) > (probe.naturalHeight || 0) ? 'landscape' : 'portrait';
-          const newT = {
-            id: uid('tpl'),
-            name: `Frame ${state.templates.length + 1}`,
-            orientation: orient,
-            overlayUrl: url,
-            slots: defaultSlotsFor(4, orient)
-          };
+          const newT = { id: uid('tpl'), name: `Frame ${state.templates.length + 1}`, orientation: orient, overlayUrl: url, slots: defaultSlotsFor(4, orient) };
           state.templates.push(newT);
           activeTplId = newT.id;
           activeSlot = 0;
           showTab('template');
           renderAll();
-          setStatus('Created new template from saved frame!');
         };
       });
 
       document.getElementById('libWelcomeCount').textContent = library.welcomes.length;
       const fullWelcomeGrid = document.getElementById('fullWelcomeLibGrid');
       fullWelcomeGrid.innerHTML = library.welcomes.length
-        ? library.welcomes.map((item) => {
-            const isActive = state.welcome.imageUrl === item.url;
-            return `
-              <div class="lib-card ${isActive ? 'active-card' : ''}">
-                <img src="${item.url}" alt="${item.name}" loading="lazy" />
-                <div class="muted" style="word-break:break-all;">${item.name}</div>
-                <div class="row" style="justify-content:space-between;">
-                  <button type="button" data-lib-apply-welcome="${item.url}" style="flex:1;padding:7px 10px;font-size:12px;">Use as Welcome Screen</button>
-                  <button type="button" class="danger" data-del-kind="welcome" data-del-name="${item.name}" style="padding:7px 9px;font-size:12px;">Delete</button>
-                </div>
+        ? library.welcomes.map((item) => `
+            <div class="lib-card ${wel?.imageUrl === item.url ? 'active-card' : ''}">
+              <img src="${item.url}" alt="${item.name}" loading="lazy" />
+              <div class="muted" style="word-break:break-all;">${item.name}</div>
+              <div class="row" style="justify-content:space-between;">
+                <button type="button" data-lib-apply-welcome="${item.url}" style="flex:1;padding:7px 10px;font-size:12px;">Use in Welcome</button>
+                <button type="button" class="alt" data-lib-new-wel="${item.url}" style="padding:7px 9px;font-size:12px;">+ New</button>
+                <button type="button" class="danger" data-del-kind="welcome" data-del-name="${item.name}" style="padding:7px 9px;font-size:12px;">Delete</button>
               </div>
-            `;
-          }).join('')
-        : '<div class="muted">No Welcome Screen posters uploaded yet. Click "+ Upload Welcome Poster" above!</div>';
+            </div>
+          `).join('')
+        : '<div class="muted">No Welcome Screen posters uploaded yet.</div>';
 
       fullWelcomeGrid.querySelectorAll('[data-lib-apply-welcome]').forEach((btn) => {
         btn.onclick = () => {
-          state.welcome.imageUrl = btn.dataset.libApplyWelcome;
+          const curW = getActiveWelcome();
+          curW.imageUrl = btn.dataset.libApplyWelcome;
           showTab('welcome');
           renderWelcome();
           renderLibraries();
-          setStatus('Poster loaded into Welcome Screen editor.');
+        };
+      });
+
+      fullWelcomeGrid.querySelectorAll('[data-lib-new-wel]').forEach((btn) => {
+        btn.onclick = () => {
+          const newW = defaultWelcomePreset(uid('wel'), `Welcome ${state.welcomePresets.length + 1}`);
+          newW.imageUrl = btn.dataset.libNewWel;
+          state.welcomePresets.push(newW);
+          activeWelcomeId = newW.id;
+          showTab('welcome');
+          renderAll();
         };
       });
 
@@ -1219,14 +1292,17 @@
 
     async function persistCloud(msg = 'Saved to cloud.') {
       const tpl = getActiveTpl() || { overlayUrl: '', orientation: 'landscape', slots: defaultSlotsFor(), name: 'Event' };
+      const wel = getActiveWelcome();
       const activeSession = state.sessions[0];
       const activeSessionTpl = state.templates.find((t) => t.id === (activeSession?.templateIds?.[0] || activeSession?.templateId)) || tpl;
+      const activeSessionWel = state.welcomePresets.find((w) => w.id === activeSession?.welcomeId) || wel;
       const isLandscape = activeSessionTpl.orientation === 'landscape';
 
       const payload = {
         eventName: activeSession?.name || activeSessionTpl.name || 'Event',
         boothMode: state.boothMode,
-        welcome: state.welcome,
+        welcome: activeSessionWel,
+        welcomePresets: state.welcomePresets,
         countdownSec: Math.max(3, Math.min(10, Number(state.countdownSec) || 3)),
         canvas: { w: isLandscape ? 1800 : 1200, h: isLandscape ? 1200 : 1800 },
         orientation: activeSessionTpl.orientation || 'landscape',
@@ -1255,18 +1331,24 @@
         const cfg = await res.json();
         state.boothMode = cfg.boothMode === 'classic' ? 'classic' : 'welcome';
         state.countdownSec = Number(cfg.countdownSec) || 3;
-        state.welcome = { ...defaultWelcome(), ...(cfg.welcome || {}) };
+
+        if (Array.isArray(cfg.welcomePresets) && cfg.welcomePresets.length) {
+          state.welcomePresets = cfg.welcomePresets;
+        } else if (cfg.welcome) {
+          state.welcomePresets = [{ ...defaultWelcomePreset(), ...cfg.welcome }];
+        }
+
         if (Array.isArray(cfg.templates) && cfg.templates.length) state.templates = cfg.templates;
         state.sessions = Array.isArray(cfg.sessions) ? cfg.sessions : [];
       }
+
+      if (!state.welcomePresets.length) state.welcomePresets = [defaultWelcomePreset()];
+      if (!activeWelcomeId || !state.welcomePresets.some((w) => w.id === activeWelcomeId)) {
+        activeWelcomeId = state.welcomePresets[0].id;
+      }
+
       if (!state.templates.length) {
-        state.templates = [{
-          id: uid('tpl'),
-          name: 'Frame 4R',
-          orientation: 'landscape',
-          overlayUrl: '',
-          slots: defaultSlotsFor(4, 'landscape')
-        }];
+        state.templates = [{ id: uid('tpl'), name: 'Frame 4R', orientation: 'landscape', overlayUrl: '', slots: defaultSlotsFor(4, 'landscape') }];
       }
       if (!activeTplId || !state.templates.some((t) => t.id === activeTplId)) {
         activeTplId = state.templates[0].id;
@@ -1280,10 +1362,12 @@
     }
 
     function renderWelcome() {
-      const w = state.welcome;
+      const w = getActiveWelcome();
       const img = document.getElementById('wPreviewImg');
       const btn = document.getElementById('wDragBtn');
       const fit = w.imgFit === 'contain' ? 'contain' : 'fill';
+
+      document.getElementById('welcomePresetName').value = w.name || 'Default Welcome';
       if (w.imageUrl) {
         img.src = w.imageUrl;
         img.style.display = 'block';
@@ -1418,13 +1502,11 @@
       syncCoordinateInputs(tpl);
     }
 
-    // Shared upload handlers so both Editor & Frame Library tabs work seamlessly!
     async function handleUpload4RFrame(file, applyToActiveTpl = true) {
       if (!file) return;
       const tpl = getActiveTpl();
       setStatus('Uploading 4R frame...');
 
-      // Immediate instant preview via local ObjectURL while uploading to Supabase
       const tempUrl = URL.createObjectURL(file);
       const probe = new Image();
       probe.src = tempUrl;
@@ -1460,15 +1542,16 @@
       }
       URL.revokeObjectURL(tempUrl);
       await refreshLibrary();
-      setStatus('✓ 4R frame uploaded and ready!');
+      setStatus('✓ 4R frame uploaded! Klik "🎯 Pick from Frame" untuk auto-detect kotak gambar.');
     }
 
     async function handleUploadWelcomePoster(file, applyToWelcome = true) {
       if (!file) return;
+      const wel = getActiveWelcome();
       setStatus('Uploading Welcome Screen poster...');
       const tempUrl = URL.createObjectURL(file);
-      if (applyToWelcome) {
-        state.welcome.imageUrl = tempUrl;
+      if (applyToWelcome && wel) {
+        wel.imageUrl = tempUrl;
         renderWelcome();
       }
 
@@ -1485,8 +1568,8 @@
       }
 
       const publicUrl = sb.storage.from('booth-assets').getPublicUrl(path).data.publicUrl;
-      if (applyToWelcome) {
-        state.welcome.imageUrl = publicUrl;
+      if (applyToWelcome && wel) {
+        wel.imageUrl = publicUrl;
         renderWelcome();
       }
       URL.revokeObjectURL(tempUrl);
@@ -1544,12 +1627,18 @@
 
     function sessionRowHtml(s) {
       const assignedIds = getSessionTplIds(s);
+      const currentWelId = s.welcomeId || state.welcomePresets[0]?.id || '';
+
+      const welOpts = state.welcomePresets.map((w) => `
+        <option value="${w.id}" ${w.id === currentWelId ? 'selected' : ''}>🎀 ${w.name}</option>
+      `).join('');
+
       const chips = state.templates.map((t) => {
         const isOn = assignedIds.includes(t.id);
         return `
           <label class="tpl-chip ${isOn ? 'checked' : ''}" style="padding:4px 10px;font-size:11.5px;">
             <input type="checkbox" data-toggle-ses="${s.id}" data-toggle-tpl="${t.id}" ${isOn ? 'checked' : ''} />
-            <span>${t.name}</span>
+            <span>🖼️ ${t.name}</span>
           </label>
         `;
       }).join('');
@@ -1559,9 +1648,10 @@
           <div class="row" style="justify-content:space-between;">
             <div>
               <strong>${s.name}</strong>
-              <div class="muted">${s.id} · ${assignedIds.length} template(s) enabled for customers</div>
+              <div class="muted">${s.id} · ${assignedIds.length} 4R frame(s) enabled</div>
             </div>
             <div class="row">
+              <select data-ses-wel="${s.id}" style="width:auto;padding:7px 10px;font-size:12.5px;">${welOpts}</select>
               <button class="alt" type="button" data-open-gal="${s.id}">Gallery</button>
               <button class="alt" type="button" data-copy="${s.id}">Copy Link</button>
               <a class="btn alt" href="${boothUrl(s.id)}" target="_blank">Open Booth</a>
@@ -1577,6 +1667,14 @@
       root.querySelectorAll('[data-open-gal]').forEach((b) => { b.onclick = () => { activeGalleryFolder = b.dataset.openGal; showTab('print'); }; });
       root.querySelectorAll('[data-copy]').forEach((b) => { b.onclick = async () => { await navigator.clipboard.writeText(boothUrl(b.dataset.copy)); setStatus('Booth link copied.'); }; });
       root.querySelectorAll('[data-del]').forEach((b) => { b.onclick = () => { state.sessions = state.sessions.filter((x) => x.id !== b.dataset.del); persistCloud('Event deleted.'); }; });
+      root.querySelectorAll('[data-ses-wel]').forEach((sel) => {
+        sel.onchange = () => {
+          const ses = state.sessions.find((x) => x.id === sel.dataset.sesWel);
+          if (!ses) return;
+          ses.welcomeId = sel.value;
+          persistCloud(`Updated Welcome Screen for ${ses.name}.`);
+        };
+      });
       root.querySelectorAll('[data-toggle-ses]').forEach((cb) => {
         cb.onchange = () => {
           const ses = state.sessions.find((x) => x.id === cb.dataset.toggleSes);
@@ -1587,7 +1685,7 @@
           else { cb.checked = true; return; }
           ses.templateIds = Array.from(set);
           ses.templateId = ses.templateIds[0];
-          persistCloud(`Updated templates for ${ses.name}.`);
+          persistCloud(`Updated 4R frames for ${ses.name}.`);
         };
       });
     }
@@ -1599,6 +1697,11 @@
       document.getElementById('statSessions').textContent = state.sessions.length;
       document.getElementById('statTemplates').textContent = state.templates.length;
       document.getElementById('countdownSec').value = state.countdownSec;
+
+      const welOptions = state.welcomePresets.map((w) => `<option value="${w.id}">${w.name}</option>`).join('');
+      document.getElementById('welcomePresetSelect').innerHTML = welOptions;
+      document.getElementById('welcomePresetSelect').value = activeWelcomeId;
+      document.getElementById('newSessionWelcomeSel').innerHTML = welOptions;
 
       renderNewSessionChecks();
 
@@ -1677,18 +1780,42 @@
     document.getElementById('createSessionBtn').onclick = () => {
       const name = document.getElementById('newSessionName').value.trim();
       if (!name) return setStatus('Please enter an event name first.');
+      const welcomeId = document.getElementById('newSessionWelcomeSel').value || state.welcomePresets[0]?.id;
       const templateIds = selectedNewSessionTpls.size
         ? Array.from(selectedNewSessionTpls)
         : [state.templates[0].id];
       state.sessions.unshift({
         id: uid('ses'),
         name,
+        welcomeId,
         templateId: templateIds[0],
         templateIds,
         createdAt: new Date().toISOString()
       });
       document.getElementById('newSessionName').value = '';
       persistCloud('Event created.');
+    };
+
+    document.getElementById('welcomePresetSelect').onchange = (e) => {
+      activeWelcomeId = e.target.value;
+      renderAll();
+    };
+
+    document.getElementById('newWelcomePresetBtn').onclick = () => {
+      const nw = defaultWelcomePreset(uid('wel'), `Welcome ${state.welcomePresets.length + 1}`);
+      state.welcomePresets.push(nw);
+      activeWelcomeId = nw.id;
+      renderAll();
+      setStatus('New Welcome preset created. Upload a poster and click Save Welcome Preset.');
+    };
+
+    document.getElementById('delWelcomePresetBtn').onclick = () => {
+      if (state.welcomePresets.length <= 1) return setStatus('At least one Welcome preset is required.');
+      const w = getActiveWelcome();
+      if (!w || !confirm(`Delete Welcome preset "${w.name}"?`)) return;
+      state.welcomePresets = state.welcomePresets.filter((x) => x.id !== w.id);
+      activeWelcomeId = state.welcomePresets[0].id;
+      persistCloud('Welcome preset deleted.');
     };
 
     document.getElementById('tplSelect').onchange = (e) => { activeTplId = e.target.value; activeSlot = 0; renderAll(); };
@@ -1768,7 +1895,7 @@
       if (!tpl || !tpl.overlayUrl) return setStatus('Upload or select a 4R PNG/JPG frame first.');
       tpl.name = document.getElementById('tplName').value.trim() || 'Frame 4R';
       state.countdownSec = Number(document.getElementById('countdownSec').value) || 3;
-      persistCloud('Template saved.');
+      persistCloud('4R Template saved.');
     };
 
     document.getElementById('toggleCamBtn').onclick = async () => {
@@ -1781,22 +1908,32 @@
       document.getElementById('toggleCamBtn').textContent = 'Stop Live Cam';
     };
 
-    document.getElementById('resetWelcomeImg').onclick = () => { state.welcome.imgX = 0; state.welcome.imgY = 0; state.welcome.imgScale = 1; renderWelcome(); };
-    document.getElementById('clearWelcomeImg').onclick = () => { state.welcome.imageUrl = ''; renderWelcome(); renderLibraries(); };
-    document.getElementById('wImgFit').onchange = (e) => { state.welcome.imgFit = e.target.value; renderWelcome(); };
-    document.getElementById('wImgScale').oninput = (e) => { state.welcome.imgScale = Number(e.target.value); renderWelcome(); };
-    document.getElementById('wBtnText').oninput = (e) => { state.welcome.btnText = e.target.value; renderWelcome(); };
-    document.getElementById('wBtnBg').oninput = (e) => { state.welcome.btnBg = e.target.value; renderWelcome(); };
-    document.getElementById('wBtnColor').oninput = (e) => { state.welcome.btnColor = e.target.value; renderWelcome(); };
-    document.getElementById('wBtnScale').oninput = (e) => { state.welcome.btnScale = Number(e.target.value); renderWelcome(); };
+    document.getElementById('resetWelcomeImg').onclick = () => {
+      const w = getActiveWelcome();
+      w.imgX = 0; w.imgY = 0; w.imgScale = 1;
+      renderWelcome();
+    };
+    document.getElementById('clearWelcomeImg').onclick = () => {
+      const w = getActiveWelcome();
+      w.imageUrl = '';
+      renderWelcome();
+      renderLibraries();
+    };
+    document.getElementById('wImgFit').onchange = (e) => { getActiveWelcome().imgFit = e.target.value; renderWelcome(); };
+    document.getElementById('wImgScale').oninput = (e) => { getActiveWelcome().imgScale = Number(e.target.value); renderWelcome(); };
+    document.getElementById('wBtnText').oninput = (e) => { getActiveWelcome().btnText = e.target.value; renderWelcome(); };
+    document.getElementById('wBtnBg').oninput = (e) => { getActiveWelcome().btnBg = e.target.value; renderWelcome(); };
+    document.getElementById('wBtnColor').oninput = (e) => { getActiveWelcome().btnColor = e.target.value; renderWelcome(); };
+    document.getElementById('wBtnScale').oninput = (e) => { getActiveWelcome().btnScale = Number(e.target.value); renderWelcome(); };
 
     document.getElementById('wPreviewImg').addEventListener('pointerdown', (e) => {
+      const w = getActiveWelcome();
       const rect = document.getElementById('wStage').getBoundingClientRect();
-      const startX = e.clientX, startY = e.clientY, origX = state.welcome.imgX || 0, origY = state.welcome.imgY || 0;
+      const startX = e.clientX, startY = e.clientY, origX = w.imgX || 0, origY = w.imgY || 0;
       e.preventDefault();
       const move = (ev) => {
-        state.welcome.imgX = Math.round(Math.max(-50, Math.min(50, origX + ((ev.clientX - startX) / rect.width) * 100)) * 10) / 10;
-        state.welcome.imgY = Math.round(Math.max(-50, Math.min(50, origY + ((ev.clientY - startY) / rect.height) * 100)) * 10) / 10;
+        w.imgX = Math.round(Math.max(-50, Math.min(50, origX + ((ev.clientX - startX) / rect.width) * 100)) * 10) / 10;
+        w.imgY = Math.round(Math.max(-50, Math.min(50, origY + ((ev.clientY - startY) / rect.height) * 100)) * 10) / 10;
         renderWelcome();
       };
       const up = () => { window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); };
@@ -1805,11 +1942,12 @@
     });
 
     document.getElementById('wDragBtn').addEventListener('pointerdown', (e) => {
+      const w = getActiveWelcome();
       const rect = document.getElementById('wStage').getBoundingClientRect();
       e.preventDefault();
       const move = (ev) => {
-        state.welcome.btnX = Math.round(Math.max(10, Math.min(90, ((ev.clientX - rect.left) / rect.width) * 100)));
-        state.welcome.btnY = Math.round(Math.max(12, Math.min(88, ((ev.clientY - rect.top) / rect.height) * 100)));
+        w.btnX = Math.round(Math.max(10, Math.min(90, ((ev.clientX - rect.left) / rect.width) * 100)));
+        w.btnY = Math.round(Math.max(12, Math.min(88, ((ev.clientY - rect.top) / rect.height) * 100)));
         renderWelcome();
       };
       const up = () => { window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); };
@@ -1817,7 +1955,12 @@
       window.addEventListener('pointerup', up);
     });
 
-    document.getElementById('saveWelcomeBtn').onclick = () => { state.boothMode = 'welcome'; persistCloud('Welcome Screen saved.'); };
+    document.getElementById('saveWelcomeBtn').onclick = () => {
+      const w = getActiveWelcome();
+      w.name = document.getElementById('welcomePresetName').value.trim() || 'Default Welcome';
+      state.boothMode = 'welcome';
+      persistCloud('Welcome Preset saved.');
+    };
 
     if (location.hash === '#welcome') showTab('welcome');
     if (location.hash === '#template') showTab('template');
