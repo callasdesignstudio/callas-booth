@@ -471,8 +471,11 @@
               </div>
               <div class="gallery" id="frameLibrary"></div>
 
-              <label>Select Box to Fine-Tune / Assign Pose</label>
-              <div class="row" id="shotPickRow"></div>
+              <div class="row" style="margin-top:10px;justify-content:space-between;">
+                <label style="margin:0;">Select Box to Fine-Tune</label>
+                <button type="button" class="alt" id="pairPosesBtn" style="padding:4px 10px;font-size:11.5px;">👯 Pair 1-1, 2-2, 3-3</button>
+              </div>
+              <div class="row" id="shotPickRow" style="margin-top:6px;"></div>
 
               <div class="coord-editor">
                 <div class="row" style="justify-content:space-between;">
@@ -637,6 +640,21 @@
     const sb = supabase.createClient(window.BOOTH_ENV.SUPABASE_URL, window.BOOTH_ENV.SUPABASE_ANON_KEY);
     const SCALE = 3;
 
+    // Pair side-by-side or top-bottom symmetrically: Box 1 & Box 2 -> Pose 1, Box 3 & Box 4 -> Pose 2, Box 5 & Box 6 -> Pose 3!
+    function assignPairedPoses(slots, orientation = 'landscape') {
+      if (!Array.isArray(slots) || !slots.length) return;
+      const n = slots.length;
+      if (n >= 2 && n % 2 === 0) {
+        slots.forEach((s, idx) => {
+          s.poseIndex = Math.floor(idx / 2);
+        });
+      } else {
+        slots.forEach((s, idx) => {
+          s.poseIndex = idx;
+        });
+      }
+    }
+
     const defaultSlotsFor = (count = 4, orientation = 'landscape') => {
       const cw = orientation === 'landscape' ? 1800 : 1200;
       const ch = orientation === 'landscape' ? 1200 : 1800;
@@ -646,7 +664,7 @@
       const w = Math.floor((cw - padX * 2 - gap * (cols - 1)) / cols);
       const h = Math.floor((ch - padY * 2 - gap * (rows - 1)) / rows);
 
-      return Array.from({ length: count }, (_, i) => {
+      const slots = Array.from({ length: count }, (_, i) => {
         const r = Math.floor(i / cols);
         const c = i % cols;
         return {
@@ -654,9 +672,11 @@
           y: padY + r * (h + gap),
           w,
           h,
-          poseIndex: i % Math.max(1, Math.ceil(count / 2))
+          poseIndex: 0
         };
       });
+      assignPairedPoses(slots, orientation);
+      return slots;
     };
 
     const defaultWelcomePreset = (id = 'wel_default', name = 'Default Welcome') => ({
@@ -698,7 +718,7 @@
         if (!t.orientation) t.orientation = 'landscape';
         if (!Array.isArray(t.slots) || !t.slots.length) t.slots = defaultSlotsFor(4, t.orientation);
         t.slots.forEach((s, idx) => {
-          if (typeof s.poseIndex !== 'number') s.poseIndex = idx;
+          if (typeof s.poseIndex !== 'number') s.poseIndex = Math.floor(idx / 2);
         });
       }
       return t;
@@ -1074,7 +1094,6 @@
       document.getElementById('tolVal').textContent = e.target.value;
     };
 
-    // IMPROVED HIGH-RESOLUTION AUTO-DETECT ENGINE (Supports both Solid/Gradient Colored Boxes AND Transparent PNG Holes)
     document.getElementById('autoDetectBtn').onclick = async () => {
       const tpl = getActiveTpl();
       if (!tpl || !tpl.overlayUrl) return setStatus('Upload frame gambar dahulu.');
@@ -1084,7 +1103,6 @@
       const cw = isLandscape ? 1800 : 1200;
       const ch = isLandscape ? 1200 : 1800;
 
-      // Scan at half full resolution (900x600 or 600x900) so thin 2px borders between boxes never merge!
       const SCAN_DIV = 2;
       const sw = Math.floor(cw / SCAN_DIV);
       const sh = Math.floor(ch / SCAN_DIV);
@@ -1107,18 +1125,14 @@
         const imgData = ctx.getImageData(0, 0, sw, sh).data;
         const mask = new Uint8Array(sw * sh);
 
-        // Auto-fallback to transparent mode if user didn't pick a color and PNG has transparent cutouts
         let useTransparent = detectTransparentMode;
         if (!useTransparent) {
           let transCount = 0;
-          for (let i = 0; i < sw * sh; i += 17) {
-            if (imgData[i * 4 + 3] < 40) transCount++;
-          }
-          // If >8% of frame is transparent AND selected color doesn't match opaque pixels, check transparent holes
           let colorMatches = 0;
           for (let i = 0; i < sw * sh; i += 17) {
             const p = i * 4;
-            if (imgData[p + 3] > 200 && Math.hypot(imgData[p] - tr, imgData[p + 1] - tg, imgData[p + 2] - tb) <= tol) {
+            if (imgData[p + 3] < 40) transCount++;
+            else if (imgData[p + 3] > 200 && Math.hypot(imgData[p] - tr, imgData[p + 1] - tg, imgData[p + 2] - tb) <= tol) {
               colorMatches++;
             }
           }
@@ -1141,7 +1155,6 @@
           }
         }
 
-        // 1-pixel morphological erosion to cleanly separate boxes separated by thin borders
         const eroded = new Uint8Array(sw * sh);
         for (let y = 1; y < sh - 1; y++) {
           for (let x = 1; x < sw - 1; x++) {
@@ -1182,7 +1195,6 @@
               if (cy + 1 < sh && eroded[cur + sw] && !visited[cur + sw]) { visited[cur + sw] = 1; stack[top++] = cur + sw; }
             }
 
-            // Compensate 1px erosion back to exact edge
             minX = Math.max(0, minX - 1);
             minY = Math.max(0, minY - 1);
             maxX = Math.min(sw - 1, maxX + 1);
@@ -1190,7 +1202,6 @@
 
             const bw = maxX - minX + 1;
             const bh = maxY - minY + 1;
-            // Must be substantial photo box (>= 120x120 full px), not whole canvas border, and reasonably rectangular (> 38% fill)
             if (bw >= 60 && bh >= 60 && bw < sw * 0.94 && bh < sh * 0.94 && area > bw * bh * 0.38) {
               rawRects.push({
                 x: minX * SCAN_DIV,
@@ -1203,7 +1214,6 @@
           }
         }
 
-        // Remove any small inner rectangles completely contained inside a larger detected box (e.g. text labels inside a box)
         const foundRects = rawRects.filter((r, i) => !rawRects.some((outer, j) =>
           i !== j &&
           r.x >= outer.x - 4 &&
@@ -1216,25 +1226,34 @@
           return setStatus('Tiada kotak dikesan. Klik "🎯 Pick from Frame" terus di tengah kotak gambar atau naikkan slider Tolerance.');
         }
 
-        // Sort cleanly: Top-to-Bottom rows first, then Left-to-Right
+        // Sort Top-to-Bottom rows first, then Left-to-Right
         foundRects.sort((a, b) => (Math.abs(a.y - b.y) > 50 ? a.y - b.y : a.x - b.x));
 
-        const halfCount = Math.max(1, Math.ceil(foundRects.length / 2));
-        tpl.slots = foundRects.map((r, idx) => ({
+        // Pair poses across each row so Row 1 = Pose #1 & #1, Row 2 = Pose #2 & #2, Row 3 = Pose #3 & #3!
+        tpl.slots = foundRects.map((r) => ({
           x: Math.round(r.x),
           y: Math.round(r.y),
           w: Math.round(r.w),
           h: Math.round(r.h),
-          poseIndex: idx % halfCount
+          poseIndex: 0
         }));
+        assignPairedPoses(tpl.slots, tpl.orientation);
 
         activeSlot = 0;
         document.getElementById('tplSlotCount').value = String(tpl.slots.length);
         renderSlots();
-        setStatus(`✨ Berjaya kesan & susun ${tpl.slots.length} kotak gambar secara automatik! Klik Save 4R Template.`);
+        setStatus(`✨ Berjaya kesan ${tpl.slots.length} kotak (Pose 1-1, 2-2, 3-3)! Klik Save 4R Template.`);
       } catch (err) {
         setStatus(err.message);
       }
+    };
+
+    document.getElementById('pairPosesBtn').onclick = () => {
+      const tpl = getActiveTpl();
+      if (!tpl) return;
+      assignPairedPoses(tpl.slots, tpl.orientation);
+      renderSlots();
+      setStatus('✓ Susunan Pose dikemaskini kepada 1-1, 2-2, 3-3!');
     };
 
     async function refreshPrintConsole() {
