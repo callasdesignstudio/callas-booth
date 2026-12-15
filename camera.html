@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>Callas Booth — iPhone Remote Camera</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="./config.js"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, sans-serif; }
+    html, body { width: 100%; height: 100%; overflow: hidden; background: #12080d; color: #fff; }
+    video { position: fixed; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: 1; }
+    video.mirrored { transform: scaleX(-1); }
+
+    .hud-top, .hud-bottom {
+      position: fixed; left: 0; right: 0; z-index: 10; padding: 18px 20px;
+      display: flex; align-items: center; justify-content: space-between;
+    }
+    .hud-top { top: 0; padding-top: max(18px, env(safe-area-inset-top)); background: linear-gradient(to bottom, rgba(0,0,0,0.72), transparent); }
+    .hud-bottom { bottom: 0; padding-bottom: max(26px, env(safe-area-inset-bottom)); justify-content: center; gap: 12px; background: linear-gradient(to top, rgba(0,0,0,0.8), transparent); }
+
+    .badge {
+      padding: 8px 14px; border-radius: 999px; font-size: 13px; font-weight: 700;
+      background: rgba(255,255,255,0.16); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+      border: 1px solid rgba(255,255,255,0.35);
+    }
+    .badge.ok { background: rgba(16, 185, 129, 0.28); border-color: #34d399; color: #d1fae5; }
+
+    button {
+      border: 1px solid rgba(255,255,255,0.45); border-radius: 999px; padding: 12px 20px;
+      font-size: 14px; font-weight: 700; background: rgba(45, 20, 34, 0.65); color: #fff;
+      backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); cursor: pointer;
+    }
+
+    #flash { position: fixed; inset: 0; background: #fff7fb; opacity: 0; pointer-events: none; z-index: 30; transition: opacity 0.2s; }
+    #flash.on { opacity: 0.95; transition: none; }
+
+    .pair-box {
+      position: fixed; inset: 0; z-index: 50; background: rgba(20, 9, 15, 0.92);
+      display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 24px; text-align: center;
+    }
+    .pair-box input {
+      width: 240px; padding: 14px; margin: 16px 0; border-radius: 16px; border: 2px solid #f4a7c8;
+      font-size: 28px; font-weight: 800; text-align: center; letter-spacing: 6px;
+    }
+  </style>
+</head>
+<body>
+  <div id="flash"></div>
+  <video id="cam" autoplay playsinline muted></video>
+
+  <div class="hud-top">
+    <div id="statusBadge" class="badge">Connecting...</div>
+    <div id="pairBadge" class="badge">Pair: —</div>
+  </div>
+
+  <div class="hud-bottom">
+    <button id="flipBtn">🔄 Flip Lens (Back / Front)</button>
+    <button id="changePairBtn">🔗 Pair Code</button>
+  </div>
+
+  <div class="pair-box" id="pairBox" style="display:none;">
+    <h2 style="font-size:22px;margin-bottom:6px;">Connect to iPad Booth</h2>
+    <p style="font-size:14px;color:#ffd6e9;">Enter the 6-digit Pair Code shown on your iPad</p>
+    <input id="codeInput" maxlength="6" inputmode="numeric" placeholder="000000" />
+    <button id="connectBtn" style="background:#e0639b;border:0;padding:14px 36px;font-size:16px;">Start Remote Camera</button>
+  </div>
+
+  <script>
+    const sb = supabase.createClient(window.BOOTH_ENV.SUPABASE_URL, window.BOOTH_ENV.SUPABASE_ANON_KEY);
+    const video = document.getElementById('cam');
+    const statusBadge = document.getElementById('statusBadge');
+    const pairBadge = document.getElementById('pairBadge');
+    const flashEl = document.getElementById('flash');
+    const pairBox = document.getElementById('pairBox');
+    const codeInput = document.getElementById('codeInput');
+
+    const params = new URLSearchParams(location.search);
+    let pairCode = (params.get('pair') || localStorage.getItem('callas_cam_pair') || '').replace(/\D/g, '').slice(0, 6);
+    let facingMode = 'environment'; // Kamera belakang iPhone (paling tajam)
+    let stream = null;
+    let channel = null;
+    let previewTimer = null;
+
+    async function startCamera() {
+      try {
+        if (stream) stream.getTracks().forEach(t => t.stop());
+        stream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode, width: { ideal: 1920 }, height: { ideal: 1440 } },
+          audio: false
+        });
+        video.srcObject = stream;
+        await video.play();
+        video.classList.toggle('mirrored', facingMode === 'user');
+      } catch (err) {
+        alert('Sila benarkan akses kamera pada Safari iPhone: ' + err.message);
+      }
+    }
+
+    function captureFrame(maxWidth, quality, doFlash) {
+      if (doFlash) {
+        flashEl.classList.add('on');
+        setTimeout(() => flashEl.classList.remove('on'), 160);
+      }
+      const vw = video.videoWidth || 1280;
+      const vh = video.videoHeight || 960;
+      const scale = maxWidth && vw > maxWidth ? maxWidth / vw : 1;
+      const c = document.createElement('canvas');
+      c.width = Math.round(vw * scale);
+      c.height = Math.round(vh * scale);
+      const ctx = c.getContext('2d');
+      if (facingMode === 'user') {
+        ctx.translate(c.width, 0);
+        ctx.scale(-1, 1);
+      }
+      ctx.drawImage(video, 0, 0, c.width, c.height);
+      return c.toDataURL('image/jpeg', quality);
+    }
+
+    function connectChannel(code) {
+      if (!code || code.length < 4) {
+        pairBox.style.display = 'flex';
+        return;
+      }
+      pairBox.style.display = 'none';
+      localStorage.setItem('callas_cam_pair', code);
+      pairBadge.textContent = `Pair: ${code}`;
+      statusBadge.textContent = 'Connecting...';
+      statusBadge.classList.remove('ok');
+
+      if (channel) sb.removeChannel(channel);
+      if (previewTimer) clearInterval(previewTimer);
+
+      channel = sb.channel(`callas-remote-cam-${code}`, {
+        config: { broadcast: { self: false } }
+      });
+
+      channel
+        .on('broadcast', { event: 'snap' }, async ({ payload }) => {
+          const hdDataUrl = captureFrame(1600, 0.92, true);
+          await channel.send({
+            type: 'broadcast',
+            event: 'photo_ready',
+            payload: { shotId: payload?.shotId, dataUrl: hdDataUrl }
+          });
+        })
+        .on('broadcast', { event: 'ping_cam' }, () => {
+          channel.send({ type: 'broadcast', event: 'cam_online', payload: { facingMode } });
+        })
+        .subscribe((state) => {
+          if (state === 'SUBSCRIBED') {
+            statusBadge.textContent = '● Connected to iPad';
+            statusBadge.classList.add('ok');
+            channel.send({ type: 'broadcast', event: 'cam_online', payload: { facingMode } });
+
+            // Hantar live preview ringan ke skrin iPad (5 fps)
+            previewTimer = setInterval(() => {
+              if (!video.videoWidth) return;
+              const previewUrl = captureFrame(480, 0.55, false);
+              channel.send({
+                type: 'broadcast',
+                event: 'live_frame',
+                payload: { dataUrl: previewUrl }
+              });
+            }, 200);
+          }
+        });
+    }
+
+    document.getElementById('flipBtn').onclick = async () => {
+      facingMode = facingMode === 'environment' ? 'user' : 'environment';
+      await startCamera();
+      if (channel) channel.send({ type: 'broadcast', event: 'cam_online', payload: { facingMode } });
+    };
+
+    document.getElementById('changePairBtn').onclick = () => {
+      codeInput.value = pairCode;
+      pairBox.style.display = 'flex';
+    };
+
+    document.getElementById('connectBtn').onclick = () => {
+      pairCode = codeInput.value.replace(/\D/g, '').slice(0, 6);
+      connectChannel(pairCode);
+    };
+
+    startCamera().then(() => connectChannel(pairCode));
+  </script>
+</body>
+</html>
