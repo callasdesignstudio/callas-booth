@@ -111,10 +111,7 @@
     .item:first-child { border-top: 0; padding-top: 0; }
     .muted { font-size: 12px; color: var(--muted); font-weight: 500; }
 
-    /* Clean Visual Frame Cards for Events */
-    .visual-picker-row {
-      display: flex; gap: 12px; flex-wrap: wrap; margin-top: 8px;
-    }
+    .visual-picker-row { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 8px; }
     .visual-frame-card {
       position: relative; width: 136px; border-radius: 16px; padding: 8px;
       border: 2px solid #efd5e2; background: #fff; cursor: pointer;
@@ -160,8 +157,8 @@
       border: 2px solid #e7c8d8;
       border-radius: 14px;
     }
-    .stage.picking-color { cursor: crosshair !important; }
-    .stage.picking-color .slot { pointer-events: none; opacity: 0.35; }
+    .stage.picking-color { cursor: crosshair !important; outline: 3px solid var(--accent); }
+    .stage.picking-color .slot { pointer-events: none; opacity: 0.25; }
     .stage img { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 2; object-fit: fill; }
     .slot {
       position: absolute; border: 2.5px dashed #d94e8f; background: rgba(217, 78, 143, 0.24);
@@ -411,7 +408,7 @@
         <!-- 4R TEMPLATES -->
         <section id="tab-template" style="display:none;">
           <h1>4R Templates</h1>
-          <p class="sub">Upload your 4R frame, pick the photo box color, and click <b>Auto-Detect Boxes</b> to place all photo slots automatically!</p>
+          <p class="sub">Upload your 4R frame, pick the photo box color (or transparent area), and click <b>Auto-Detect Boxes</b>!</p>
 
           <div class="grid2">
             <div class="card">
@@ -455,16 +452,17 @@
 
               <div style="margin-top:12px;padding:12px;border-radius:16px;background:#fff0f7;border:1.5px solid #efd5e2;">
                 <div style="font-weight:800;font-size:13px;color:var(--accent-dark);">✨ Auto-Detect Photo Boxes (Tak Perlu Ejas Manual)</div>
-                <div class="muted" style="margin:3px 0 8px;">Klik <b>🎯 Pick from Frame</b> pada kotak gambar di sebelah kanan, kemudian tekan <b>Auto-Detect Boxes</b> untuk terus letak semua kotak!</div>
+                <div class="muted" style="margin:3px 0 8px;">1. Klik <b>🎯 Pick from Frame</b> kemudian klik dalam salah satu kotak gambar di sebelah kanan.<br>2. Klik <b>✨ Auto-Detect Boxes</b>.</div>
                 <div class="row" style="gap:8px;">
-                  <input type="color" id="holeColorPicker" value="#d0d7de" style="width:54px;flex:0 0 54px;" title="Warna kotak gambar" />
+                  <input type="color" id="holeColorPicker" value="#d0d7de" style="width:50px;flex:0 0 50px;" title="Warna kotak gambar" />
                   <button type="button" class="alt" id="eyedropperBtn" style="flex:1;padding:9px 10px;font-size:12px;">🎯 Pick from Frame</button>
                   <button type="button" id="autoDetectBtn" style="padding:9px 12px;font-size:12px;">✨ Auto-Detect Boxes</button>
                 </div>
-                <div class="row" style="margin-top:8px;">
-                  <span class="muted">Color Tolerance: <b id="tolVal">35</b></span>
-                  <input type="range" id="holeTolerance" min="10" max="90" value="35" style="flex:1;padding:0;" />
+                <div class="row" style="margin-top:8px;justify-content:space-between;">
+                  <span class="muted" id="pickedSampleInfo">Sample: Color #D0D7DE</span>
+                  <span class="muted">Tolerance: <b id="tolVal">35</b></span>
                 </div>
+                <input type="range" id="holeTolerance" min="10" max="95" value="35" style="padding:0;margin-top:4px;" />
               </div>
 
               <div class="row" style="margin-top:10px;justify-content:space-between;">
@@ -681,6 +679,7 @@
     let activeWelcomeId = '';
     let activeSlot = 0;
     let isEyedropperActive = false;
+    let detectTransparentMode = false;
     let previewStream = null;
     let activeAgent = null;
     let activeGalleryFolder = 'all';
@@ -1016,7 +1015,12 @@
       const stage = document.getElementById('stage');
       stage.classList.toggle('picking-color', isEyedropperActive);
       document.getElementById('eyedropperBtn').classList.toggle('active-pill', isEyedropperActive);
-      setStatus(isEyedropperActive ? '🎯 Klik terus pada kotak berwarna di atas frame sebelah kanan!' : '');
+      setStatus(isEyedropperActive ? '🎯 Sekarang klik terus di tengah mana-mana kotak gambar pada frame sebelah kanan!' : '');
+    };
+
+    document.getElementById('holeColorPicker').oninput = (e) => {
+      detectTransparentMode = false;
+      document.getElementById('pickedSampleInfo').textContent = `Sample: Color ${e.target.value.toUpperCase()}`;
     };
 
     document.getElementById('stage').addEventListener('click', async (e) => {
@@ -1042,10 +1046,21 @@
         ctx.drawImage(img, 0, 0, cw, ch);
         URL.revokeObjectURL(objUrl);
 
-        const px = ctx.getImageData(Math.floor(relX * (cw - 1)), Math.floor(relY * (ch - 1)), 1, 1).data;
-        const hex = '#' + [px[0], px[1], px[2]].map((v) => v.toString(16).padStart(2, '0')).join('');
-        document.getElementById('holeColorPicker').value = hex;
-        setStatus(`✓ Warna ${hex.toUpperCase()} dipilih! Sekarang tekan "✨ Auto-Detect Boxes".`);
+        const sx = Math.floor(relX * (cw - 1));
+        const sy = Math.floor(relY * (ch - 1));
+        const px = ctx.getImageData(sx, sy, 1, 1).data;
+
+        if (px[3] < 40) {
+          detectTransparentMode = true;
+          document.getElementById('pickedSampleInfo').textContent = 'Sample: Transparent Hole (PNG)';
+          setStatus('✓ Kotak lutsinar (Transparent PNG) dikesan! Klik "✨ Auto-Detect Boxes".');
+        } else {
+          detectTransparentMode = false;
+          const hex = '#' + [px[0], px[1], px[2]].map((v) => v.toString(16).padStart(2, '0')).join('');
+          document.getElementById('holeColorPicker').value = hex;
+          document.getElementById('pickedSampleInfo').textContent = `Sample: Color ${hex.toUpperCase()}`;
+          setStatus(`✓ Warna kotak ${hex.toUpperCase()} dipilih! Klik "✨ Auto-Detect Boxes".`);
+        }
       } catch (err) {
         setStatus(err.message);
       } finally {
@@ -1059,16 +1074,20 @@
       document.getElementById('tolVal').textContent = e.target.value;
     };
 
+    // IMPROVED HIGH-RESOLUTION AUTO-DETECT ENGINE (Supports both Solid/Gradient Colored Boxes AND Transparent PNG Holes)
     document.getElementById('autoDetectBtn').onclick = async () => {
       const tpl = getActiveTpl();
       if (!tpl || !tpl.overlayUrl) return setStatus('Upload frame gambar dahulu.');
-      setStatus('🔍 Sedang mengesan kedudukan & saiz kotak gambar secara automatik...');
+      setStatus('🔍 Sedang menganalisis frame pada resolusi penuh...');
 
       const isLandscape = tpl.orientation === 'landscape';
       const cw = isLandscape ? 1800 : 1200;
       const ch = isLandscape ? 1200 : 1800;
-      const sw = Math.floor(cw / SCALE);
-      const sh = Math.floor(ch / SCALE);
+
+      // Scan at half full resolution (900x600 or 600x900) so thin 2px borders between boxes never merge!
+      const SCAN_DIV = 2;
+      const sw = Math.floor(cw / SCAN_DIV);
+      const sh = Math.floor(ch / SCAN_DIV);
 
       const hex = document.getElementById('holeColorPicker').value;
       const tr = parseInt(hex.slice(1, 3), 16);
@@ -1088,20 +1107,59 @@
         const imgData = ctx.getImageData(0, 0, sw, sh).data;
         const mask = new Uint8Array(sw * sh);
 
+        // Auto-fallback to transparent mode if user didn't pick a color and PNG has transparent cutouts
+        let useTransparent = detectTransparentMode;
+        if (!useTransparent) {
+          let transCount = 0;
+          for (let i = 0; i < sw * sh; i += 17) {
+            if (imgData[i * 4 + 3] < 40) transCount++;
+          }
+          // If >8% of frame is transparent AND selected color doesn't match opaque pixels, check transparent holes
+          let colorMatches = 0;
+          for (let i = 0; i < sw * sh; i += 17) {
+            const p = i * 4;
+            if (imgData[p + 3] > 200 && Math.hypot(imgData[p] - tr, imgData[p + 1] - tg, imgData[p + 2] - tb) <= tol) {
+              colorMatches++;
+            }
+          }
+          if (colorMatches < 10 && transCount > 50) {
+            useTransparent = true;
+            document.getElementById('pickedSampleInfo').textContent = 'Sample: Transparent Hole (Auto)';
+          }
+        }
+
         for (let i = 0; i < sw * sh; i++) {
           const p = i * 4;
-          const dist = Math.hypot(imgData[p] - tr, imgData[p + 1] - tg, imgData[p + 2] - tb);
-          if (dist <= tol) mask[i] = 1;
+          const a = imgData[p + 3];
+          if (useTransparent) {
+            if (a < 50) mask[i] = 1;
+          } else {
+            if (a > 120) {
+              const dist = Math.hypot(imgData[p] - tr, imgData[p + 1] - tg, imgData[p + 2] - tb);
+              if (dist <= tol) mask[i] = 1;
+            }
+          }
+        }
+
+        // 1-pixel morphological erosion to cleanly separate boxes separated by thin borders
+        const eroded = new Uint8Array(sw * sh);
+        for (let y = 1; y < sh - 1; y++) {
+          for (let x = 1; x < sw - 1; x++) {
+            const idx = y * sw + x;
+            if (mask[idx] && mask[idx - 1] && mask[idx + 1] && mask[idx - sw] && mask[idx + sw]) {
+              eroded[idx] = 1;
+            }
+          }
         }
 
         const visited = new Uint8Array(sw * sh);
-        const foundRects = [];
+        const rawRects = [];
         const stack = new Int32Array(sw * sh);
 
-        for (let y = 0; y < sh; y++) {
-          for (let x = 0; x < sw; x++) {
+        for (let y = 1; y < sh - 1; y++) {
+          for (let x = 1; x < sw - 1; x++) {
             const startIdx = y * sw + x;
-            if (!mask[startIdx] || visited[startIdx]) continue;
+            if (!eroded[startIdx] || visited[startIdx]) continue;
 
             let minX = x, maxX = x, minY = y, maxY = y, area = 0;
             let top = 0;
@@ -1118,38 +1176,55 @@
               if (cy < minY) minY = cy;
               if (cy > maxY) maxY = cy;
 
-              if (cx > 0 && mask[cur - 1] && !visited[cur - 1]) { visited[cur - 1] = 1; stack[top++] = cur - 1; }
-              if (cx + 1 < sw && mask[cur + 1] && !visited[cur + 1]) { visited[cur + 1] = 1; stack[top++] = cur + 1; }
-              if (cy > 0 && mask[cur - sw] && !visited[cur - sw]) { visited[cur - sw] = 1; stack[top++] = cur - sw; }
-              if (cy + 1 < sh && mask[cur + sw] && !visited[cur + sw]) { visited[cur + sw] = 1; stack[top++] = cur + sw; }
+              if (cx > 0 && eroded[cur - 1] && !visited[cur - 1]) { visited[cur - 1] = 1; stack[top++] = cur - 1; }
+              if (cx + 1 < sw && eroded[cur + 1] && !visited[cur + 1]) { visited[cur + 1] = 1; stack[top++] = cur + 1; }
+              if (cy > 0 && eroded[cur - sw] && !visited[cur - sw]) { visited[cur - sw] = 1; stack[top++] = cur - sw; }
+              if (cy + 1 < sh && eroded[cur + sw] && !visited[cur + sw]) { visited[cur + sw] = 1; stack[top++] = cur + sw; }
             }
+
+            // Compensate 1px erosion back to exact edge
+            minX = Math.max(0, minX - 1);
+            minY = Math.max(0, minY - 1);
+            maxX = Math.min(sw - 1, maxX + 1);
+            maxY = Math.min(sh - 1, maxY + 1);
 
             const bw = maxX - minX + 1;
             const bh = maxY - minY + 1;
-            if (bw >= 45 && bh >= 45 && area > bw * bh * 0.55) {
-              foundRects.push({
-                x: minX * SCALE,
-                y: minY * SCALE,
-                w: bw * SCALE,
-                h: bh * SCALE,
+            // Must be substantial photo box (>= 120x120 full px), not whole canvas border, and reasonably rectangular (> 38% fill)
+            if (bw >= 60 && bh >= 60 && bw < sw * 0.94 && bh < sh * 0.94 && area > bw * bh * 0.38) {
+              rawRects.push({
+                x: minX * SCAN_DIV,
+                y: minY * SCAN_DIV,
+                w: bw * SCAN_DIV,
+                h: bh * SCAN_DIV,
                 area
               });
             }
           }
         }
 
+        // Remove any small inner rectangles completely contained inside a larger detected box (e.g. text labels inside a box)
+        const foundRects = rawRects.filter((r, i) => !rawRects.some((outer, j) =>
+          i !== j &&
+          r.x >= outer.x - 4 &&
+          r.y >= outer.y - 4 &&
+          r.x + r.w <= outer.x + outer.w + 4 &&
+          r.y + r.h <= outer.y + outer.h + 4
+        ));
+
         if (!foundRects.length) {
-          return setStatus('Tiada kotak dikesan. Cuba klik "🎯 Pick from Frame" terus pada kotak gambar atau naikkan Color Tolerance.');
+          return setStatus('Tiada kotak dikesan. Klik "🎯 Pick from Frame" terus di tengah kotak gambar atau naikkan slider Tolerance.');
         }
 
-        foundRects.sort((a, b) => (Math.abs(a.y - b.y) > 40 ? a.y - b.y : a.x - b.x));
+        // Sort cleanly: Top-to-Bottom rows first, then Left-to-Right
+        foundRects.sort((a, b) => (Math.abs(a.y - b.y) > 50 ? a.y - b.y : a.x - b.x));
 
         const halfCount = Math.max(1, Math.ceil(foundRects.length / 2));
         tpl.slots = foundRects.map((r, idx) => ({
-          x: r.x,
-          y: r.y,
-          w: r.w,
-          h: r.h,
+          x: Math.round(r.x),
+          y: Math.round(r.y),
+          w: Math.round(r.w),
+          h: Math.round(r.h),
           poseIndex: idx % halfCount
         }));
 
@@ -1360,7 +1435,6 @@
 
     async function loadCloud() {
       setStatus('Syncing cloud...');
-      // Use authenticated SDK download() to completely bypass Supabase CDN 1-hour cache!
       let cfg = null;
       const { data: blobData } = await sb.storage.from('booth-assets').download('event-config.json');
       if (blobData) {
@@ -1587,7 +1661,7 @@
       }
       URL.revokeObjectURL(tempUrl);
       await refreshLibrary();
-      setStatus('✓ 4R frame uploaded! Klik "🎯 Pick from Frame" untuk auto-detect kotak gambar.');
+      setStatus('✓ 4R frame uploaded! Klik "🎯 Pick from Frame" pada kotak gambar, kemudian klik "✨ Auto-Detect Boxes".');
     }
 
     async function handleUploadWelcomePoster(file, applyToWelcome = true) {
