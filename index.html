@@ -17,8 +17,9 @@
     html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background: #180e14; color: #fff; }
 
     .stage { position: fixed; inset: 0; width: 100vw; height: 100dvh; background: #180e14; overflow: hidden; }
-    video { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform 0.2s ease; }
+    video, #remotePreview { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform 0.2s ease; }
     video.mirrored { transform: scaleX(-1); }
+    #remotePreview { position: absolute; inset: 0; display: none; z-index: 2; }
 
     .glass-btn {
       background: linear-gradient(135deg, rgba(255, 224, 238, 0.45), rgba(244, 152, 194, 0.32));
@@ -120,9 +121,7 @@
       background: radial-gradient(circle at top, rgba(64, 26, 46, 0.92), rgba(22, 10, 17, 0.96));
       backdrop-filter: blur(18px); display: none; flex-direction: column; align-items: center; justify-content: center; padding: 24px;
     }
-    .picker-grid {
-      display: flex; gap: 18px; overflow-x: auto; max-width: 94vw; padding: 16px 6px;
-    }
+    .picker-grid { display: flex; gap: 18px; overflow-x: auto; max-width: 94vw; padding: 16px 6px; }
     .picker-card {
       flex: 0 0 200px; background: rgba(255, 255, 255, 0.14); border: 2.5px solid rgba(255, 255, 255, 0.35);
       border-radius: 22px; padding: 12px; text-align: center; cursor: pointer; transition: transform 0.15s, border-color 0.15s;
@@ -207,11 +206,13 @@
 <body>
   <div class="stage">
     <video id="video" class="mirrored" autoplay playsinline muted></video>
+    <img id="remotePreview" alt="iPhone Live Feed" />
   </div>
 
   <div class="top-controls" id="topControls">
-    <div style="display:flex;gap:8px;align-items:center;">
+    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
       <button class="pill-btn" id="pairPill">Printer: Not Paired</button>
+      <button class="pill-btn" id="camBadge">📱 Cam: iPad</button>
       <button class="close-btn" id="cancelBtn" aria-label="Cancel">✕</button>
     </div>
     <button class="pill-btn" id="camSwitchBtn">📷 Switch Lens</button>
@@ -272,8 +273,8 @@
 
   <div class="modal" id="pairModal">
     <div class="modal-card">
-      <h2>Pair Print Station</h2>
-      <p>Open <b>print-agent.html</b> on your laptop and enter the 6-digit code.</p>
+      <h2>Pair Print & iPhone Cam</h2>
+      <p>Enter the 6-digit Pair Code on <b>print-agent.html</b> &amp; <b>camera.html</b> (iPhone).</p>
       <input id="pairInput" maxlength="6" inputmode="numeric" placeholder="000000" />
       <div class="modal-row">
         <button id="savePairBtn">Connect</button>
@@ -287,7 +288,9 @@
   <script>
     const sb = supabase.createClient(window.BOOTH_ENV.SUPABASE_URL, window.BOOTH_ENV.SUPABASE_ANON_KEY);
     const video = document.getElementById('video');
+    const remotePreview = document.getElementById('remotePreview');
     const pairPill = document.getElementById('pairPill');
+    const camBadge = document.getElementById('camBadge');
     const camSwitchBtn = document.getElementById('camSwitchBtn');
     const pairModal = document.getElementById('pairModal');
     const pairInput = document.getElementById('pairInput');
@@ -333,6 +336,12 @@
     let secretTaps = 0;
     let secretTimer = null;
 
+    // Remote iPhone Camera State
+    let remoteCamChannel = null;
+    let remoteCamOnline = false;
+    let lastRemoteFrameAt = 0;
+    let pendingShotResolvers = new Map();
+
     let audioCtx = null;
     let startAudioEl = null;
     let shutterAudioEl = null;
@@ -344,6 +353,104 @@
 
     const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     const setToast = (t) => { toastEl.textContent = t || ''; };
+
+    function updateCamBadge() {
+      const active = remoteCamOnline && (Date.now() - lastRemoteFrameAt < 4000);
+      if (active) {
+        camBadge.textContent = '📱 Cam: iPhone Ready';
+        camBadge.classList.add('ok');
+        remotePreview.style.display = 'block';
+        camSwitchBtn.style.display = 'none';
+      } else {
+        remoteCamOnline = false;
+        camBadge.textContent = pairCode ? '📱 Cam: iPad (iPhone Offline)' : '📱 Cam: iPad';
+        camBadge.classList.remove('ok');
+        remotePreview.style.display = 'none';
+        if (videoDevices.length > 1) camSwitchBtn.style.display = 'inline-block';
+      }
+    }
+
+    function connectRemoteCamera() {
+      if (remoteCamChannel) {
+        sb.removeChannel(remoteCamChannel);
+        remoteCamChannel = null;
+      }
+      remoteCamOnline = false;
+      updateCamBadge();
+      if (!pairCode) return;
+
+      remoteCamChannel = sb.channel(`callas-remote-cam-${pairCode}`, {
+        config: { broadcast: { self: false } }
+      });
+
+      remoteCamChannel
+        .on('broadcast', { event: 'cam_online' }, () => {
+          remoteCamOnline = true;
+          lastRemoteFrameAt = Date.now();
+          updateCamBadge();
+        })
+        .on('broadcast', { event: 'live_frame' }, ({ payload }) => {
+          if (payload?.dataUrl) {
+            remotePreview.src = payload.dataUrl;
+            remoteCamOnline = true;
+            lastRemoteFrameAt = Date.now();
+            updateCamBadge();
+          }
+        })
+        .on('broadcast', { event: 'photo_ready' }, ({ payload }) => {
+          const resolver = pendingShotResolvers.get(payload?.shotId);
+          if (resolver && payload?.dataUrl) {
+            pendingShotResolvers.delete(payload.shotId);
+            resolver(payload.dataUrl);
+          }
+        })
+        .subscribe((state) => {
+          if (state === 'SUBSCRIBED') {
+            remoteCamChannel.send({ type: 'broadcast', event: 'ping_cam', payload: {} });
+          }
+        });
+    }
+
+    setInterval(updateCamBadge, 2000);
+
+    function dataUrlToCanvas(dataUrl) {
+      return new Promise((resolve, reject) => {
+        const img = new Image();
+        img.onload = () => {
+          const c = document.createElement('canvas');
+          c.width = img.width || 1600;
+          c.height = img.height || 1200;
+          c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+          resolve(c);
+        };
+        img.onerror = reject;
+        img.src = dataUrl;
+      });
+    }
+
+    async function captureSingleShot() {
+      const useRemote = remoteCamChannel && remoteCamOnline && (Date.now() - lastRemoteFrameAt < 4000);
+      if (useRemote) {
+        const shotId = `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+        try {
+          const dataUrl = await new Promise((resolve, reject) => {
+            const timer = setTimeout(() => {
+              pendingShotResolvers.delete(shotId);
+              reject(new Error('iPhone timeout'));
+            }, 4000);
+            pendingShotResolvers.set(shotId, (url) => {
+              clearTimeout(timer);
+              resolve(url);
+            });
+            remoteCamChannel.send({ type: 'broadcast', event: 'snap', payload: { shotId } });
+          });
+          return await dataUrlToCanvas(dataUrl);
+        } catch {
+          // Fallback ke kamera iPad jika iPhone terputus seketika
+        }
+      }
+      return grabShot();
+    }
 
     function unlockAudio() {
       const Ctx = window.AudioContext || window.webkitAudioContext;
@@ -650,7 +757,6 @@
       return true;
     }
 
-    // Automatically knocks out solid green/placeholder box colors inside each slot area so camera photos always show through!
     function buildCutoutOverlay(img, W, H, slots) {
       const oc = document.createElement('canvas');
       oc.width = W;
@@ -668,18 +774,16 @@
         const imgData = octx.getImageData(sx, sy, sw, sh);
         const d = imgData.data;
 
-        // Sample the center pixel of the slot in the frame
         const cx = Math.floor(sw / 2);
         const cy = Math.floor(sh / 2);
         const cp = (cy * sw + cx) * 4;
         const cr = d[cp], cg = d[cp + 1], cb = d[cp + 2], ca = d[cp + 3];
 
-        // If the slot center is opaque (i.e. solid green/grey/white placeholder box instead of transparent PNG hole)
         if (ca > 180) {
           for (let i = 0; i < d.length; i += 4) {
             const dist = Math.hypot(d[i] - cr, d[i + 1] - cg, d[i + 2] - cb);
             if (dist <= 55) {
-              d[i + 3] = 0; // Make solid placeholder box transparent so camera photo shows through!
+              d[i + 3] = 0;
             }
           }
           octx.putImageData(imgData, sx, sy);
@@ -788,8 +892,9 @@
       const useWelcome = showWelcome && activeCfg?.boothMode === 'welcome';
       welcomeView.style.display = useWelcome ? 'block' : 'none';
       pairPill.style.display = useWelcome ? 'block' : 'none';
+      camBadge.style.display = useWelcome ? 'block' : 'none';
       startBtn.style.display = useWelcome ? 'none' : 'block';
-      if (cameraReady) setToast('');
+      if (cameraReady || remoteCamOnline) setToast('');
     }
 
     async function ensureCamera(deviceId = '') {
@@ -808,7 +913,7 @@
 
         const devices = await navigator.mediaDevices.enumerateDevices();
         videoDevices = devices.filter((d) => d.kind === 'videoinput');
-        camSwitchBtn.style.display = videoDevices.length > 1 ? 'inline-block' : 'none';
+        if (!remoteCamOnline) camSwitchBtn.style.display = videoDevices.length > 1 ? 'inline-block' : 'none';
 
         const activeTrack = stream.getVideoTracks()[0];
         const label = (activeTrack?.label || '').toLowerCase();
@@ -816,8 +921,8 @@
         video.classList.toggle('mirrored', isMirrorCam);
         return true;
       } catch (err) {
-        setToast(err.message);
-        return false;
+        if (!remoteCamOnline) setToast(err.message);
+        return remoteCamOnline;
       }
     }
 
@@ -860,7 +965,7 @@
     }
 
     async function startSession() {
-      if (!(await ensureCamera())) return;
+      if (!remoteCamOnline && !(await ensureCamera())) return;
       if (activeCfg.overlayUrl) overlayImg = await loadImage(activeCfg.overlayUrl);
       const token = ++runToken;
 
@@ -871,6 +976,7 @@
       welcomeView.style.display = 'none';
       pickerOverlay.style.display = 'none';
       pairPill.style.display = 'none';
+      camBadge.style.display = 'none';
       resultView.style.display = 'none';
       startBtn.style.display = 'none';
       cancelBtn.style.display = 'flex';
@@ -888,7 +994,7 @@
 
         playShutterSound();
         flashEl.classList.add('on');
-        const shot = grabShot();
+        const shot = await captureSingleShot();
         shotsByPoseMap.set(poseIdx, shot);
         fillThumb(i, shot);
         await sleep(160);
@@ -928,11 +1034,12 @@
         resetToIdle(true);
 
         refreshPairStatus();
+        connectRemoteCamera();
         setInterval(refreshPairStatus, 10000);
 
         if (activeCfg.overlayUrl) overlayImg = await loadImage(activeCfg.overlayUrl);
         await ensureCamera();
-        if (cameraReady) setToast('');
+        if (cameraReady || remoteCamOnline) setToast('');
       } catch (err) {
         setToast(err.message);
       }
@@ -947,6 +1054,11 @@
       pairModal.style.display = 'flex';
       pairInput.focus();
     };
+    camBadge.onclick = () => {
+      pairInput.value = pairCode;
+      pairModal.style.display = 'flex';
+      pairInput.focus();
+    };
     document.getElementById('closePairBtn').onclick = () => { pairModal.style.display = 'none'; };
     document.getElementById('savePairBtn').onclick = () => {
       pairCode = pairInput.value.replace(/\D/g, '').slice(0, 6);
@@ -954,6 +1066,7 @@
       else localStorage.removeItem('callas_pair_code');
       pairModal.style.display = 'none';
       refreshPairStatus();
+      connectRemoteCamera();
     };
 
     document.getElementById('secretEdit').onclick = () => {
