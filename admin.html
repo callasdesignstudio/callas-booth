@@ -107,9 +107,48 @@
     button.active-pill { background: linear-gradient(135deg, #ee7bb1, #d94e8f); color: #fff; }
     button:disabled { opacity: 0.55; cursor: not-allowed; }
 
-    .item { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 14px 0; border-top: 1px solid #f2dfe8; }
+    .item { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 16px 0; border-top: 1px solid #f2dfe8; }
     .item:first-child { border-top: 0; padding-top: 0; }
     .muted { font-size: 12px; color: var(--muted); font-weight: 500; }
+
+    /* Clean Visual Frame Cards for Events (No messy checkboxes!) */
+    .visual-picker-row {
+      display: flex; gap: 12px; flex-wrap: wrap; margin-top: 8px;
+    }
+    .visual-frame-card {
+      position: relative; width: 136px; border-radius: 16px; padding: 8px;
+      border: 2px solid #efd5e2; background: #fff; cursor: pointer;
+      transition: all 0.16s ease; text-align: center;
+    }
+    .visual-frame-card:hover { transform: translateY(-2px); border-color: #e484b1; }
+    .visual-frame-card.selected {
+      border-color: var(--accent); background: #fff0f7;
+      box-shadow: 0 8px 18px rgba(217, 78, 143, 0.16);
+    }
+    .visual-frame-card .check-badge {
+      position: absolute; top: 6px; right: 6px; width: 22px; height: 22px;
+      border-radius: 50%; background: var(--accent); color: #fff;
+      font-size: 12px; font-weight: 800; display: none; align-items: center; justify-content: center;
+    }
+    .visual-frame-card.selected .check-badge { display: flex; }
+    .visual-frame-card img {
+      width: 100%; height: 96px; object-fit: contain; border-radius: 10px; background: #faf0f5; display: block;
+    }
+    .visual-frame-card .card-title {
+      margin-top: 6px; font-size: 12px; font-weight: 700; color: var(--ink);
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+
+    /* Clean Pill Toggles for Existing Event Rows */
+    .clean-pill-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+    .clean-pill {
+      padding: 6px 14px; border-radius: 999px; border: 1.5px solid #efd5e2;
+      background: #fff; color: var(--muted); font-size: 12px; font-weight: 700;
+      cursor: pointer; transition: all 0.15s ease;
+    }
+    .clean-pill.selected {
+      border-color: var(--accent); background: #ffe8f3; color: var(--accent-dark);
+    }
 
     .stage {
       position: relative;
@@ -141,14 +180,6 @@
     .coord-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 8px; }
     .coord-field span { display: block; font-size: 11px; font-weight: 800; color: var(--accent-dark); margin-bottom: 3px; text-align: center; }
     .coord-field input { padding: 7px 6px; text-align: center; font-weight: 700; font-size: 13px; border-radius: 10px; }
-
-    .tpl-checklist { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
-    .tpl-chip {
-      display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px;
-      border-radius: 999px; border: 1.5px solid #efd5e2; background: #fff;
-      font-size: 12.5px; font-weight: 700; cursor: pointer;
-    }
-    .tpl-chip.checked { border-color: #d94e8f; background: #ffe8f3; color: var(--accent-dark); }
 
     .w-stage {
       position: relative; width: 100%; max-width: 640px; aspect-ratio: 4 / 3;
@@ -354,10 +385,10 @@
           <div class="soft-grid" id="softcopyGrid"></div>
         </section>
 
-        <!-- EVENTS -->
+        <!-- EVENTS (CLEAN VISUAL CARD SELECTOR — NO MESSY CHECKBOXES!) -->
         <section id="tab-sesi" style="display:none;">
           <h1>Events</h1>
-          <p class="sub">For each event, choose which <b>Welcome Screen</b> to show first and which <b>4R Photo Strip Frame(s)</b> customers can pick!</p>
+          <p class="sub">Create an event, choose its Welcome Screen, and tap the 4R frame cards you want customers to choose from.</p>
           <div class="card">
             <div class="row">
               <div style="flex:2;min-width:220px;">
@@ -365,20 +396,20 @@
                 <input id="newSessionName" placeholder="e.g. LAND & SURVEY MIRI 80's NIGHT" />
               </div>
               <div style="flex:1;min-width:200px;">
-                <label style="margin-top:0;">🎀 Welcome Screen Preset</label>
+                <label style="margin-top:0;">Welcome Screen</label>
                 <select id="newSessionWelcomeSel"></select>
               </div>
               <div style="align-self:flex-end;">
                 <button id="createSessionBtn">+ Create Event</button>
               </div>
             </div>
-            <label>🖼️ Select 4R Photo Strip Frame(s) for This Event (Tick 1 or more)</label>
-            <div class="tpl-checklist" id="newSessionTplChecks"></div>
+            <label style="margin-top:14px;">Tap 4R Frame(s) to Include in This Event</label>
+            <div class="visual-picker-row" id="newSessionTplCards"></div>
           </div>
           <div class="card" id="sessionList"></div>
         </section>
 
-        <!-- 4R TEMPLATES (AUTO-DETECT BOXES BY COLOR PICKER) -->
+        <!-- 4R TEMPLATES -->
         <section id="tab-template" style="display:none;">
           <h1>4R Templates</h1>
           <p class="sub">Upload your 4R frame, pick the photo box color, and click <b>Auto-Detect Boxes</b> to place all photo slots automatically!</p>
@@ -423,7 +454,6 @@
               <label>Upload 4R PNG/JPG Frame</label>
               <input id="frameFile" type="file" accept="image/png,image/jpeg,image/webp" />
 
-              <!-- AUTO-DETECT PHOTO BOXES BY COLOR -->
               <div style="margin-top:12px;padding:12px;border-radius:16px;background:#fff0f7;border:1.5px solid #efd5e2;">
                 <div style="font-weight:800;font-size:13px;color:var(--accent-dark);">✨ Auto-Detect Photo Boxes (Tak Perlu Ejas Manual)</div>
                 <div class="muted" style="margin:3px 0 8px;">Klik <b>🎯 Pick from Frame</b> pada kotak gambar di sebelah kanan, kemudian tekan <b>Auto-Detect Boxes</b> untuk terus letak semua kotak!</div>
@@ -1030,7 +1060,6 @@
       document.getElementById('tolVal').textContent = e.target.value;
     };
 
-    // AUTO-DETECT RECTANGULAR PHOTO BOXES FROM FRAME COLOR (NO PUNCHING HOLES!)
     document.getElementById('autoDetectBtn').onclick = async () => {
       const tpl = getActiveTpl();
       if (!tpl || !tpl.overlayUrl) return setStatus('Upload frame gambar dahulu.');
@@ -1039,8 +1068,6 @@
       const isLandscape = tpl.orientation === 'landscape';
       const cw = isLandscape ? 1800 : 1200;
       const ch = isLandscape ? 1200 : 1800;
-
-      // Scan on a fast 1/3 scale canvas (600x400 or 400x600)
       const sw = Math.floor(cw / SCALE);
       const sh = Math.floor(ch / SCALE);
 
@@ -1068,7 +1095,6 @@
           if (dist <= tol) mask[i] = 1;
         }
 
-        // Connected-components flood fill to find bounding boxes of all colored regions
         const visited = new Uint8Array(sw * sh);
         const foundRects = [];
         const stack = new Int32Array(sw * sh);
@@ -1093,7 +1119,6 @@
               if (cy < minY) minY = cy;
               if (cy > maxY) maxY = cy;
 
-              // 4-neighbors
               if (cx > 0 && mask[cur - 1] && !visited[cur - 1]) { visited[cur - 1] = 1; stack[top++] = cur - 1; }
               if (cx + 1 < sw && mask[cur + 1] && !visited[cur + 1]) { visited[cur + 1] = 1; stack[top++] = cur + 1; }
               if (cy > 0 && mask[cur - sw] && !visited[cur - sw]) { visited[cur - sw] = 1; stack[top++] = cur - sw; }
@@ -1102,7 +1127,6 @@
 
             const bw = maxX - minX + 1;
             const bh = maxY - minY + 1;
-            // Filter out tiny specks/text (must be at least 45x45 preview px and rectangular fill > 55%)
             if (bw >= 45 && bh >= 45 && area > bw * bh * 0.55) {
               foundRects.push({
                 x: minX * SCALE,
@@ -1119,7 +1143,6 @@
           return setStatus('Tiada kotak dikesan. Cuba klik "🎯 Pick from Frame" terus pada kotak gambar atau naikkan Color Tolerance.');
         }
 
-        // Sort top-to-bottom, then left-to-right
         foundRects.sort((a, b) => (Math.abs(a.y - b.y) > 40 ? a.y - b.y : a.x - b.x));
 
         const halfCount = Math.max(1, Math.ceil(foundRects.length / 2));
@@ -1291,6 +1314,19 @@
     }
 
     async function persistCloud(msg = 'Saved to cloud.') {
+      const validTplIds = new Set(state.templates.map((t) => t.id));
+      // Clean up deleted template IDs from selection sets & events
+      Array.from(selectedNewSessionTpls).forEach((id) => {
+        if (!validTplIds.has(id)) selectedNewSessionTpls.delete(id);
+      });
+      state.sessions.forEach((s) => {
+        if (Array.isArray(s.templateIds)) {
+          s.templateIds = s.templateIds.filter((id) => validTplIds.has(id));
+          if (!s.templateIds.length && state.templates[0]) s.templateIds = [state.templates[0].id];
+          s.templateId = s.templateIds[0] || '';
+        }
+      });
+
       const tpl = getActiveTpl() || { overlayUrl: '', orientation: 'landscape', slots: defaultSlotsFor(), name: 'Event' };
       const wel = getActiveWelcome();
       const activeSession = state.sessions[0];
@@ -1595,32 +1631,49 @@
     });
 
     function getSessionTplIds(s) {
-      if (Array.isArray(s.templateIds) && s.templateIds.length) return s.templateIds;
-      if (s.templateId) return [s.templateId];
+      const validIds = new Set(state.templates.map((t) => t.id));
+      const raw = Array.isArray(s.templateIds) && s.templateIds.length
+        ? s.templateIds
+        : (s.templateId ? [s.templateId] : []);
+      const filtered = raw.filter((id) => validIds.has(id));
+      if (filtered.length) return filtered;
       return state.templates[0] ? [state.templates[0].id] : [];
     }
 
-    function renderNewSessionChecks() {
-      const box = document.getElementById('newSessionTplChecks');
+    // Clean Visual Frame Cards (No checkboxes!)
+    function renderNewSessionCards() {
+      const box = document.getElementById('newSessionTplCards');
+      const validIds = new Set(state.templates.map((t) => t.id));
+      Array.from(selectedNewSessionTpls).forEach((id) => {
+        if (!validIds.has(id)) selectedNewSessionTpls.delete(id);
+      });
       if (!selectedNewSessionTpls.size && state.templates[0]) {
         selectedNewSessionTpls.add(state.templates[0].id);
       }
+
       box.innerHTML = state.templates.map((t) => {
-        const checked = selectedNewSessionTpls.has(t.id);
+        const isSel = selectedNewSessionTpls.has(t.id);
+        const thumb = t.overlayUrl
+          ? `<img src="${t.overlayUrl}" alt="${t.name}" />`
+          : `<div style="height:96px;display:flex;align-items:center;justify-content:center;background:#faf0f5;border-radius:10px;font-size:11px;color:#846173;">No Image</div>`;
         return `
-          <label class="tpl-chip ${checked ? 'checked' : ''}">
-            <input type="checkbox" data-new-ses-tpl="${t.id}" ${checked ? 'checked' : ''} />
-            <span>${t.name}</span>
-          </label>
+          <div class="visual-frame-card ${isSel ? 'selected' : ''}" data-card-tpl="${t.id}">
+            <div class="check-badge">✓</div>
+            ${thumb}
+            <div class="card-title">${t.name}</div>
+          </div>
         `;
       }).join('');
 
-      box.querySelectorAll('[data-new-ses-tpl]').forEach((cb) => {
-        cb.onchange = () => {
-          if (cb.checked) selectedNewSessionTpls.add(cb.dataset.newSesTpl);
-          else if (selectedNewSessionTpls.size > 1) selectedNewSessionTpls.delete(cb.dataset.newSesTpl);
-          else cb.checked = true;
-          renderNewSessionChecks();
+      box.querySelectorAll('[data-card-tpl]').forEach((card) => {
+        card.onclick = () => {
+          const id = card.dataset.cardTpl;
+          if (selectedNewSessionTpls.has(id)) {
+            if (selectedNewSessionTpls.size > 1) selectedNewSessionTpls.delete(id);
+          } else {
+            selectedNewSessionTpls.add(id);
+          }
+          renderNewSessionCards();
         };
       });
     }
@@ -1630,16 +1683,15 @@
       const currentWelId = s.welcomeId || state.welcomePresets[0]?.id || '';
 
       const welOpts = state.welcomePresets.map((w) => `
-        <option value="${w.id}" ${w.id === currentWelId ? 'selected' : ''}>🎀 ${w.name}</option>
+        <option value="${w.id}" ${w.id === currentWelId ? 'selected' : ''}>Welcome: ${w.name}</option>
       `).join('');
 
-      const chips = state.templates.map((t) => {
+      const pills = state.templates.map((t) => {
         const isOn = assignedIds.includes(t.id);
         return `
-          <label class="tpl-chip ${isOn ? 'checked' : ''}" style="padding:4px 10px;font-size:11.5px;">
-            <input type="checkbox" data-toggle-ses="${s.id}" data-toggle-tpl="${t.id}" ${isOn ? 'checked' : ''} />
-            <span>🖼️ ${t.name}</span>
-          </label>
+          <button type="button" class="clean-pill ${isOn ? 'selected' : ''}" data-toggle-ses="${s.id}" data-toggle-tpl="${t.id}">
+            ${isOn ? '✓ ' : ''}${t.name}
+          </button>
         `;
       }).join('');
 
@@ -1647,18 +1699,18 @@
         <div class="item" style="flex-direction:column;align-items:stretch;">
           <div class="row" style="justify-content:space-between;">
             <div>
-              <strong>${s.name}</strong>
-              <div class="muted">${s.id} · ${assignedIds.length} 4R frame(s) enabled</div>
+              <strong style="font-size:15px;">${s.name}</strong>
+              <div class="muted">${assignedIds.length} frame(s) active</div>
             </div>
             <div class="row">
-              <select data-ses-wel="${s.id}" style="width:auto;padding:7px 10px;font-size:12.5px;">${welOpts}</select>
+              <select data-ses-wel="${s.id}" style="width:auto;padding:7px 11px;font-size:12.5px;">${welOpts}</select>
               <button class="alt" type="button" data-open-gal="${s.id}">Gallery</button>
               <button class="alt" type="button" data-copy="${s.id}">Copy Link</button>
               <a class="btn alt" href="${boothUrl(s.id)}" target="_blank">Open Booth</a>
               <button class="danger" type="button" data-del="${s.id}">Delete</button>
             </div>
           </div>
-          <div class="tpl-checklist">${chips}</div>
+          <div class="clean-pill-row">${pills}</div>
         </div>
       `;
     }
@@ -1675,17 +1727,21 @@
           persistCloud(`Updated Welcome Screen for ${ses.name}.`);
         };
       });
-      root.querySelectorAll('[data-toggle-ses]').forEach((cb) => {
-        cb.onchange = () => {
-          const ses = state.sessions.find((x) => x.id === cb.dataset.toggleSes);
+      root.querySelectorAll('[data-toggle-ses]').forEach((btn) => {
+        btn.onclick = () => {
+          const ses = state.sessions.find((x) => x.id === btn.dataset.toggleSes);
           if (!ses) return;
           const set = new Set(getSessionTplIds(ses));
-          if (cb.checked) set.add(cb.dataset.toggleTpl);
-          else if (set.size > 1) set.delete(cb.dataset.toggleTpl);
-          else { cb.checked = true; return; }
+          const tid = btn.dataset.toggleTpl;
+          if (set.has(tid)) {
+            if (set.size > 1) set.delete(tid);
+            else return setStatus('At least 1 frame must remain active for this event.');
+          } else {
+            set.add(tid);
+          }
           ses.templateIds = Array.from(set);
           ses.templateId = ses.templateIds[0];
-          persistCloud(`Updated 4R frames for ${ses.name}.`);
+          persistCloud(`Updated frames for ${ses.name}.`);
         };
       });
     }
@@ -1703,7 +1759,7 @@
       document.getElementById('welcomePresetSelect').value = activeWelcomeId;
       document.getElementById('newSessionWelcomeSel').innerHTML = welOptions;
 
-      renderNewSessionChecks();
+      renderNewSessionCards();
 
       const recentEl = document.getElementById('recentSessions');
       recentEl.innerHTML = state.sessions.slice(0, 3).map(sessionRowHtml).join('') || '<div class="muted">No events created yet.</div>';
@@ -1809,13 +1865,13 @@
       setStatus('New Welcome preset created. Upload a poster and click Save Welcome Preset.');
     };
 
-    document.getElementById('delWelcomePresetBtn').onclick = () => {
+    document.getElementById('delWelcomePresetBtn').onclick = async () => {
       if (state.welcomePresets.length <= 1) return setStatus('At least one Welcome preset is required.');
       const w = getActiveWelcome();
       if (!w || !confirm(`Delete Welcome preset "${w.name}"?`)) return;
       state.welcomePresets = state.welcomePresets.filter((x) => x.id !== w.id);
       activeWelcomeId = state.welcomePresets[0].id;
-      persistCloud('Welcome preset deleted.');
+      await persistCloud('Welcome preset deleted.');
     };
 
     document.getElementById('tplSelect').onchange = (e) => { activeTplId = e.target.value; activeSlot = 0; renderAll(); };
@@ -1850,16 +1906,18 @@
       activeTplId = t.id;
       activeSlot = 0;
       renderAll();
+      setStatus('New template created. Upload a frame and click Save 4R Template.');
     };
 
-    document.getElementById('delTplBtn').onclick = () => {
+    document.getElementById('delTplBtn').onclick = async () => {
       if (state.templates.length <= 1) return setStatus('At least one template is required.');
       const tpl = getActiveTpl();
       if (!tpl || !confirm(`Delete template "${tpl.name}"?`)) return;
+      selectedNewSessionTpls.delete(tpl.id);
       state.templates = state.templates.filter((t) => t.id !== tpl.id);
       activeTplId = state.templates[0].id;
       activeSlot = 0;
-      persistCloud('Template deleted.');
+      await persistCloud('Template permanently deleted.');
     };
 
     document.getElementById('frameFile').onchange = (e) => {
