@@ -115,7 +115,6 @@
     .welcome-start:active:not(:disabled) { transform: translate(-50%, -50%) scale(0.96); }
     .secret-edit { position: absolute; bottom: 0; right: 0; z-index: 4; width: 84px; height: 84px; background: transparent; border: 0; }
 
-    /* Customer Frame Picker Screen (Appears right after Tap to Start if Event has >1 template) */
     .picker-overlay {
       position: fixed; inset: 0; z-index: 33;
       background: radial-gradient(circle at top, rgba(64, 26, 46, 0.92), rgba(22, 10, 17, 0.96));
@@ -242,7 +241,6 @@
     <button class="secret-edit" id="secretEdit" aria-label="Admin Settings"></button>
   </div>
 
-  <!-- Customer Frame Picker (Appears right after Tap to Start when Event has multiple templates) -->
   <div class="picker-overlay" id="pickerOverlay">
     <h2 style="margin:0 0 4px;font-size:24px;font-weight:800;">Choose Your Frame ✨</h2>
     <p style="margin:0 0 10px;color:#ffd6e9;font-size:14px;">Tap a frame design to begin your session</p>
@@ -494,7 +492,12 @@
         ? cfg.sessions.find((s) => s.id === sessionId) || cfg.sessions[0]
         : null;
 
-      // Get all templates enabled for this specific event
+      const allWelcomes = Array.isArray(cfg.welcomePresets) ? cfg.welcomePresets : [];
+      const eventWelcome = (session?.welcomeId && allWelcomes.find((w) => w.id === session.welcomeId))
+        || allWelcomes[0]
+        || cfg.welcome
+        || {};
+
       const allTpls = Array.isArray(cfg.templates) ? cfg.templates : [];
       const allowedIds = Array.isArray(session?.templateIds) && session.templateIds.length
         ? session.templateIds
@@ -518,7 +521,7 @@
           imageUrl: '', imgFit: 'fill', imgX: 0, imgY: 0, imgScale: 1,
           btnText: 'Tap to Start', btnBg: '#f4a7c8', btnColor: '#22121a',
           btnX: 50, btnY: 78, btnScale: 1,
-          ...(cfg.welcome || {}),
+          ...eventWelcome,
         },
         countdownSec: Math.max(3, Number(cfg.countdownSec) || 3),
         orientation,
@@ -647,7 +650,45 @@
       return true;
     }
 
-    // Composes every freeform slot using its assigned poseIndex!
+    // Automatically knocks out solid green/placeholder box colors inside each slot area so camera photos always show through!
+    function buildCutoutOverlay(img, W, H, slots) {
+      const oc = document.createElement('canvas');
+      oc.width = W;
+      oc.height = H;
+      const octx = oc.getContext('2d');
+      octx.drawImage(img, 0, 0, W, H);
+
+      slots.forEach((slot) => {
+        const sx = Math.max(0, Math.round(slot.x));
+        const sy = Math.max(0, Math.round(slot.y));
+        const sw = Math.min(W - sx, Math.round(slot.w));
+        const sh = Math.min(H - sy, Math.round(slot.h));
+        if (sw <= 0 || sh <= 0) return;
+
+        const imgData = octx.getImageData(sx, sy, sw, sh);
+        const d = imgData.data;
+
+        // Sample the center pixel of the slot in the frame
+        const cx = Math.floor(sw / 2);
+        const cy = Math.floor(sh / 2);
+        const cp = (cy * sw + cx) * 4;
+        const cr = d[cp], cg = d[cp + 1], cb = d[cp + 2], ca = d[cp + 3];
+
+        // If the slot center is opaque (i.e. solid green/grey/white placeholder box instead of transparent PNG hole)
+        if (ca > 180) {
+          for (let i = 0; i < d.length; i += 4) {
+            const dist = Math.hypot(d[i] - cr, d[i + 1] - cg, d[i + 2] - cb);
+            if (dist <= 55) {
+              d[i + 3] = 0; // Make solid placeholder box transparent so camera photo shows through!
+            }
+          }
+          octx.putImageData(imgData, sx, sy);
+        }
+      });
+
+      return oc;
+    }
+
     async function compose4R(shotsByPoseMap) {
       const W = activeCfg.canvas.w || 1800;
       const H = activeCfg.canvas.h || 1200;
@@ -665,7 +706,10 @@
         drawCover(ctx, shot, slot.x, slot.y, slot.w, slot.h, false);
       });
 
-      if (overlayImg) ctx.drawImage(overlayImg, 0, 0, W, H);
+      if (overlayImg) {
+        const preparedOverlay = buildCutoutOverlay(overlayImg, W, H, activeCfg.slots);
+        ctx.drawImage(preparedOverlay, 0, 0, W, H);
+      }
 
       return new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.94));
     }
@@ -820,7 +864,6 @@
       if (activeCfg.overlayUrl) overlayImg = await loadImage(activeCfg.overlayUrl);
       const token = ++runToken;
 
-      // Determine unique poses required by the template's boxes (sorted e.g. [0, 1])
       const uniquePoseList = Array.from(new Set(activeCfg.slots.map((s, i) => typeof s.poseIndex === 'number' ? s.poseIndex : i))).sort((a, b) => a - b);
       const shotsByPoseMap = new Map();
 
@@ -873,7 +916,7 @@
 
     async function init() {
       try {
-        const res = await fetch(`${window.BOOTH_ENV.SUPABASE_URL}/storage/v1/object/public/booth-assets/event-config.json?t=${Date.now()}`);
+        const res = await fetch(`${window.BOOTH_ENV.SUPABASE_URL}/storage/v1/object/public/booth-assets/event-config.json?t=${Date.now()}`, { cache: 'no-store' });
         if (!res.ok) throw new Error('Preset not configured yet.');
         rawCfg = await res.json();
         activeCfg = resolvePreset(rawCfg);
