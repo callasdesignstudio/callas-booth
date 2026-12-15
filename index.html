@@ -273,9 +273,13 @@
 
   <div class="modal" id="pairModal">
     <div class="modal-card">
-      <h2>Pair Print & iPhone Cam</h2>
-      <p>Enter the 6-digit Pair Code on <b>print-agent.html</b> &amp; <b>camera.html</b> (iPhone).</p>
+      <h2>Pair Print &amp; iPhone Cam</h2>
+      <p>Enter the 6-digit code from <b>print-agent.html</b>, then scan QR below with your iPhone Camera.</p>
       <input id="pairInput" maxlength="6" inputmode="numeric" placeholder="000000" />
+      <div id="camQrWrap" style="display:none;margin:14px auto 4px;padding:10px;background:#fff;border-radius:16px;width:fit-content;">
+        <div id="camQrBox" style="display:flex;justify-content:center;"></div>
+        <div style="font-size:11px;font-weight:800;color:#7a1c47;margin-top:6px;">Scan with iPhone Camera</div>
+      </div>
       <div class="modal-row">
         <button id="savePairBtn">Connect</button>
         <button id="closePairBtn" class="alt">Close</button>
@@ -353,6 +357,26 @@
 
     const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     const setToast = (t) => { toastEl.textContent = t || ''; };
+
+    function renderCamQr(code) {
+      const clean = String(code || '').replace(/\D/g, '').slice(0, 6);
+      const wrap = document.getElementById('camQrWrap');
+      const box = document.getElementById('camQrBox');
+      if (clean.length < 4) {
+        wrap.style.display = 'none';
+        return;
+      }
+      wrap.style.display = 'block';
+      box.innerHTML = '';
+      const camUrl = new URL('./camera.html', location.href);
+      camUrl.searchParams.set('pair', clean);
+      new QRCode(box, {
+        text: camUrl.toString(),
+        width: 140,
+        height: 140,
+        correctLevel: QRCode.CorrectLevel.M,
+      });
+    }
 
     function updateCamBadge() {
       const active = remoteCamOnline && (Date.now() - lastRemoteFrameAt < 4000);
@@ -1049,13 +1073,17 @@
       b.onclick = () => setCopies(b.dataset.copies);
     });
 
+    pairInput.oninput = () => renderCamQr(pairInput.value);
+
     pairPill.onclick = () => {
       pairInput.value = pairCode;
+      renderCamQr(pairCode);
       pairModal.style.display = 'flex';
       pairInput.focus();
     };
     camBadge.onclick = () => {
       pairInput.value = pairCode;
+      renderCamQr(pairCode);
       pairModal.style.display = 'flex';
       pairInput.focus();
     };
@@ -1064,6 +1092,7 @@
       pairCode = pairInput.value.replace(/\D/g, '').slice(0, 6);
       if (pairCode) localStorage.setItem('callas_pair_code', pairCode);
       else localStorage.removeItem('callas_pair_code');
+      renderCamQr(pairCode);
       pairModal.style.display = 'none';
       refreshPairStatus();
       connectRemoteCamera();
