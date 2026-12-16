@@ -102,7 +102,7 @@
       display: inline-flex; align-items: center; justify-content: center; gap: 6px;
     }
     button.alt, a.btn.alt { background: rgba(255, 255, 255, 0.92); color: #542d41; border: 1.5px solid #efd5e2; }
-    button.glass-white { background: rgba(255, 255, 255, 0.26); border: 1.5px solid rgba(255, 255, 255, 0.72); color: #fff; }
+    button.glass-white, a.btn.glass-white { background: rgba(255, 255, 255, 0.26); border: 1.5px solid rgba(255, 255, 255, 0.72); color: #fff; }
     button.danger { background: #ffe4e8; color: #b4233c; border: 1.5px solid #fecdd6; }
     button.active-pill { background: linear-gradient(135deg, #ee7bb1, #d94e8f); color: #fff; }
     button:disabled { opacity: 0.55; cursor: not-allowed; }
@@ -279,15 +279,19 @@
               <h1>Dashboard</h1>
               <div class="muted">Manage live events, 4R templates, Welcome Screen presets & print station.</div>
             </div>
-            <button class="alt" id="syncBtn">↻ Sync Cloud</button>
+            <div class="row">
+              <a class="btn alt monitor-launch-btn" href="./monitor.html" target="_blank">📺 Live Monitor</a>
+              <button class="alt" id="syncBtn">↻ Sync Cloud</button>
+            </div>
           </div>
 
           <div class="hero-banner">
             <div>
               <h2>Welcome back, Callas Booth! 🌸</h2>
-              <p>Open <b>print-agent.html</b> on your printer laptop for instant 1-to-1 printing without duplicates.</p>
+              <p>Open <b>print-agent.html</b> for instant 1-to-1 printing & <b>monitor.html</b> on your 2nd screen to watch the iPad live.</p>
             </div>
             <div class="row">
+              <a class="btn glass-white monitor-launch-btn" href="./monitor.html" target="_blank">📺 Live Monitor</a>
               <a class="btn glass-white" href="./print-agent.html" target="_blank">🖨️ Launch Print Station</a>
             </div>
           </div>
@@ -359,6 +363,7 @@
                 <div class="muted" id="agentMeta">Open print-agent.html on your printer laptop.</div>
               </div>
               <div class="row">
+                <a class="btn alt monitor-launch-btn" href="./monitor.html" target="_blank">📺 Live Monitor</a>
                 <button class="alt" id="copyPairBtn" type="button">Copy Code</button>
                 <button class="alt" id="gdriveBtn" type="button">☁️ Sync Folder to Google Drive</button>
                 <button class="alt" id="refreshPrintBtn" type="button">Refresh</button>
@@ -764,6 +769,14 @@
       if (name === 'library') refreshLibrary();
     }
 
+    function updateMonitorLinks(code) {
+      const clean = String(code || '').replace(/\D/g, '').slice(0, 6);
+      const href = clean ? `./monitor.html?pair=${clean}` : './monitor.html';
+      document.querySelectorAll('.monitor-launch-btn').forEach((el) => {
+        el.setAttribute('href', href);
+      });
+    }
+
     async function refreshAgentStatus() {
       const { data } = await sb.storage.from('booth-assets').list('', {
         limit: 50,
@@ -785,6 +798,7 @@
       activeAgent = latest;
       const isOnline = Boolean(latest && latest.seenAt && (Date.now() - latest.seenAt) < 35000);
       const code = latest?.pairCode || '------';
+      updateMonitorLinks(latest?.pairCode || localStorage.getItem('callas_pair_code') || '');
       const printer = latest?.printer || 'Browser Print Station';
       const seenText = latest?.seenAt
         ? `${printer} · Updated ${new Date(latest.seenAt).toLocaleTimeString()}`
