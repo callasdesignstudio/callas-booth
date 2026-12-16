@@ -423,9 +423,10 @@
         })
         .on('broadcast', { event: 'photo_ready' }, ({ payload }) => {
           const resolver = pendingShotResolvers.get(payload?.shotId);
-          if (resolver && payload?.dataUrl) {
+          const imgSource = payload?.publicUrl || payload?.dataUrl;
+          if (resolver && imgSource) {
             pendingShotResolvers.delete(payload.shotId);
-            resolver(payload.dataUrl);
+            resolver(imgSource);
           }
         })
         .subscribe((state) => {
@@ -437,18 +438,19 @@
 
     setInterval(updateCamBadge, 2000);
 
-    function dataUrlToCanvas(dataUrl) {
+    function dataUrlToCanvas(srcUrl) {
       return new Promise((resolve, reject) => {
         const img = new Image();
+        img.crossOrigin = 'anonymous';
         img.onload = () => {
           const c = document.createElement('canvas');
-          c.width = img.width || 1600;
-          c.height = img.height || 1200;
+          c.width = img.width || 2400;
+          c.height = img.height || 1800;
           c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
           resolve(c);
         };
         img.onerror = reject;
-        img.src = dataUrl;
+        img.src = srcUrl;
       });
     }
 
@@ -457,18 +459,18 @@
       if (useRemote) {
         const shotId = `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
         try {
-          const dataUrl = await new Promise((resolve, reject) => {
+          const imgSrc = await new Promise((resolve, reject) => {
             const timer = setTimeout(() => {
               pendingShotResolvers.delete(shotId);
               reject(new Error('iPhone timeout'));
-            }, 4000);
+            }, 6000);
             pendingShotResolvers.set(shotId, (url) => {
               clearTimeout(timer);
               resolve(url);
             });
             remoteCamChannel.send({ type: 'broadcast', event: 'snap', payload: { shotId } });
           });
-          return await dataUrlToCanvas(dataUrl);
+          return await dataUrlToCanvas(imgSrc);
         } catch {
           // Fallback ke kamera iPad jika iPhone terputus seketika
         }
