@@ -378,18 +378,29 @@
       });
     }
 
+    function stopLocalCamera() {
+      if (video.srcObject) {
+        video.srcObject.getTracks().forEach((t) => t.stop());
+        video.srcObject = null;
+      }
+      cameraReady = false;
+    }
+
     function updateCamBadge() {
-      const active = remoteCamOnline && (Date.now() - lastRemoteFrameAt < 4000);
+      const active = remoteCamOnline && (Date.now() - lastRemoteFrameAt < 12000);
       if (active) {
-        camBadge.textContent = '📱 Cam: iPhone Ready';
+        camBadge.textContent = '📱 Cam: iPhone HD Ready';
         camBadge.classList.add('ok');
         remotePreview.style.display = 'block';
+        video.style.display = 'none';
         camSwitchBtn.style.display = 'none';
+        stopLocalCamera();
       } else {
         remoteCamOnline = false;
         camBadge.textContent = pairCode ? '📱 Cam: iPad (iPhone Offline)' : '📱 Cam: iPad';
         camBadge.classList.remove('ok');
         remotePreview.style.display = 'none';
+        video.style.display = 'block';
         if (videoDevices.length > 1) camSwitchBtn.style.display = 'inline-block';
       }
     }
@@ -436,7 +447,7 @@
         });
     }
 
-    setInterval(updateCamBadge, 2000);
+    setInterval(updateCamBadge, 3000);
 
     function dataUrlToCanvas(srcUrl) {
       return new Promise((resolve, reject) => {
@@ -455,26 +466,30 @@
     }
 
     async function captureSingleShot() {
-      const useRemote = remoteCamChannel && remoteCamOnline && (Date.now() - lastRemoteFrameAt < 4000);
-      if (useRemote) {
+      if (remoteCamChannel && remoteCamOnline) {
         const shotId = `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+        setToast('Receiving HD photo from iPhone...');
         try {
           const imgSrc = await new Promise((resolve, reject) => {
             const timer = setTimeout(() => {
               pendingShotResolvers.delete(shotId);
-              reject(new Error('iPhone timeout'));
-            }, 6000);
+              reject(new Error('iPhone photo upload took too long.'));
+            }, 15000);
             pendingShotResolvers.set(shotId, (url) => {
               clearTimeout(timer);
               resolve(url);
             });
             remoteCamChannel.send({ type: 'broadcast', event: 'snap', payload: { shotId } });
           });
-          return await dataUrlToCanvas(imgSrc);
-        } catch {
-          // Fallback ke kamera iPad jika iPhone terputus seketika
+          const canvas = await dataUrlToCanvas(imgSrc);
+          setToast('');
+          return canvas;
+        } catch (err) {
+          setToast(err.message);
+          throw err;
         }
       }
+      if (!cameraReady) await ensureCamera();
       return grabShot();
     }
 
@@ -924,6 +939,7 @@
     }
 
     async function ensureCamera(deviceId = '') {
+      if (remoteCamOnline) return true;
       try {
         if (video.srcObject && !deviceId && cameraReady) return true;
         if (video.srcObject) {
@@ -1020,12 +1036,19 @@
 
         playShutterSound();
         flashEl.classList.add('on');
-        const shot = await captureSingleShot();
+        let shot;
+        try {
+          shot = await captureSingleShot();
+        } catch {
+          flashEl.classList.remove('on');
+          resetToIdle(true);
+          return;
+        }
         shotsByPoseMap.set(poseIdx, shot);
         fillThumb(i, shot);
         await sleep(160);
         flashEl.classList.remove('on');
-        await sleep(750);
+        await sleep(650);
       }
 
       if (token !== runToken) return;
@@ -1064,7 +1087,8 @@
         setInterval(refreshPairStatus, 10000);
 
         if (activeCfg.overlayUrl) overlayImg = await loadImage(activeCfg.overlayUrl);
-        await ensureCamera();
+        await sleep(1200);
+        if (!remoteCamOnline) await ensureCamera();
         if (cameraReady || remoteCamOnline) setToast('');
       } catch (err) {
         setToast(err.message);
