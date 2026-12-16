@@ -123,7 +123,7 @@
       box-shadow: 0 14px 34px rgba(140, 35, 82, 0.32), inset 0 2px 4px rgba(255, 255, 255, 0.78);
     }
     .welcome-start:active:not(:disabled) { transform: translate(-50%, -50%) scale(0.96); }
-    .secret-edit { position: absolute; bottom: 0; right: 0; z-index: 4; width: 84px; height: 84px; background: transparent; border: 0; }
+    .secret-edit { position: absolute; bottom: 0; right: 0; z-index: 4; width: 96px; height: 96px; background: transparent; border: 0; }
 
     .picker-overlay {
       position: fixed; inset: 0; z-index: 33;
@@ -166,16 +166,26 @@
       backdrop-filter: blur(12px); display: none; align-items: center; justify-content: center; padding: 20px;
     }
     .modal-card {
-      width: 100%; max-width: 350px;
-      background: linear-gradient(160deg, rgba(255, 244, 249, 0.96), rgba(252, 231, 241, 0.94));
+      width: 100%; max-width: 370px;
+      background: linear-gradient(160deg, rgba(255, 244, 249, 0.97), rgba(252, 231, 241, 0.95));
       border: 1.5px solid #fff; border-radius: 26px; padding: 22px; text-align: center; color: #3b1c2c;
     }
     .modal-card h2 { margin: 0 0 6px; font-size: 19px; font-weight: 800; color: #7a1c47; }
-    .modal-card p { margin: 0 0 14px; font-size: 13px; color: #7d5669; }
+    .modal-card p { margin: 0 0 12px; font-size: 12.5px; color: #7d5669; }
     .modal-card input {
-      width: 100%; padding: 12px; border-radius: 14px; border: 1.5px solid #ecc6d8;
+      width: 100%; padding: 11px; border-radius: 14px; border: 1.5px solid #ecc6d8;
       background: #fff; color: #5c1637; font-size: 24px; font-weight: 800;
       text-align: center; letter-spacing: 6px; user-select: text;
+    }
+    .cam-mode-switch {
+      display: flex; gap: 8px; margin: 12px 0 4px; background: #f3dce7; padding: 5px; border-radius: 14px;
+    }
+    .cam-mode-switch button {
+      flex: 1; padding: 9px 8px; border-radius: 10px; border: 0; font-size: 12.5px; font-weight: 800;
+      cursor: pointer; background: transparent; color: #7a4b62; transition: all 0.15s ease;
+    }
+    .cam-mode-switch button.active {
+      background: #fff; color: #a62b67; box-shadow: 0 4px 10px rgba(166, 43, 103, 0.14);
     }
     .modal-row { display: flex; gap: 10px; margin-top: 14px; }
     .modal-row button {
@@ -243,10 +253,9 @@
   <div class="top-controls" id="topControls">
     <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
       <button class="pill-btn" id="pairPill">Printer: Not Paired</button>
-      <button class="pill-btn" id="camBadge">📱 Cam: iPad</button>
       <button class="close-btn" id="cancelBtn" aria-label="Cancel">✕</button>
     </div>
-    <button class="pill-btn" id="camSwitchBtn">📷 Switch Lens</button>
+    <button class="pill-btn" id="camSwitchBtn" style="display:none;">📷 Switch Lens</button>
   </div>
 
   <div class="ring-wrap" id="ringWrap">
@@ -270,7 +279,7 @@
       <p>Strike a pose · 4R Instant Print</p>
     </div>
     <button class="welcome-start" id="welcomeBtn" disabled>Tap to Start</button>
-    <button class="secret-edit" id="secretEdit" aria-label="Admin Settings"></button>
+    <button class="secret-edit" id="secretEdit" aria-label="Admin Setup"></button>
   </div>
 
   <div class="picker-overlay" id="pickerOverlay">
@@ -304,15 +313,24 @@
 
   <div class="modal" id="pairModal">
     <div class="modal-card">
-      <h2>Pair Print &amp; iPhone Cam</h2>
-      <p>Enter the 6-digit code from <b>print-agent.html</b>, then scan QR below with your iPhone Camera.</p>
+      <h2>Admin Booth Setup</h2>
+      <p>Enter 6-digit code from <b>print-agent.html</b> &amp; choose active camera source:</p>
       <input id="pairInput" maxlength="6" inputmode="numeric" placeholder="000000" />
-      <div id="camQrWrap" style="display:none;margin:14px auto 4px;padding:10px;background:#fff;border-radius:16px;width:fit-content;">
+
+      <div class="cam-mode-switch">
+        <button type="button" id="optCamIpad">📱 Use iPad Cam</button>
+        <button type="button" id="optCamIphone">📸 Use iPhone HD</button>
+      </div>
+      <div id="camStatusText" style="font-size:11.5px;font-weight:700;color:#7a1c47;margin-top:4px;"></div>
+
+      <div id="camQrWrap" style="display:none;margin:12px auto 4px;padding:10px;background:#fff;border-radius:16px;width:fit-content;">
         <div id="camQrBox" style="display:flex;justify-content:center;"></div>
         <div style="font-size:11px;font-weight:800;color:#7a1c47;margin-top:6px;">Scan with iPhone Camera</div>
       </div>
+
       <div class="modal-row">
-        <button id="savePairBtn">Connect</button>
+        <button id="savePairBtn">Save &amp; Connect</button>
+        <button id="openAdminBtn" class="alt">Dashboard</button>
         <button id="closePairBtn" class="alt">Close</button>
       </div>
     </div>
@@ -325,10 +343,12 @@
     const video = document.getElementById('video');
     const remotePreview = document.getElementById('remotePreview');
     const pairPill = document.getElementById('pairPill');
-    const camBadge = document.getElementById('camBadge');
     const camSwitchBtn = document.getElementById('camSwitchBtn');
     const pairModal = document.getElementById('pairModal');
     const pairInput = document.getElementById('pairInput');
+    const optCamIpad = document.getElementById('optCamIpad');
+    const optCamIphone = document.getElementById('optCamIphone');
+    const camStatusText = document.getElementById('camStatusText');
     const startBtn = document.getElementById('startBtn');
     const cancelBtn = document.getElementById('cancelBtn');
     const stripEl = document.getElementById('strip');
@@ -371,6 +391,8 @@
     let secretTaps = 0;
     let secretTimer = null;
 
+    // Admin camera preference: 'ipad' or 'iphone'
+    let preferredCam = localStorage.getItem('callas_cam_mode') || 'ipad';
     let remoteCamChannel = null;
     let remoteCamOnline = false;
     let lastRemoteFrameAt = 0;
@@ -390,6 +412,33 @@
     const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     const setToast = (t) => { toastEl.textContent = t || ''; };
 
+    function isIphoneActive() {
+      return preferredCam === 'iphone' && remoteCamOnline && (Date.now() - lastRemoteFrameAt < 12000);
+    }
+
+    function syncCamModeUI() {
+      optCamIpad.classList.toggle('active', preferredCam === 'ipad');
+      optCamIphone.classList.toggle('active', preferredCam === 'iphone');
+
+      if (preferredCam === 'iphone') {
+        renderCamQr(pairInput.value || pairCode);
+        camStatusText.textContent = remoteCamOnline
+          ? '● iPhone HD Camera Connected & Active'
+          : 'Waiting for iPhone to scan QR below...';
+      } else {
+        document.getElementById('camQrWrap').style.display = 'none';
+        camStatusText.textContent = 'Using built-in iPad Camera (Monitor Live Active)';
+      }
+
+      if (isIphoneActive()) {
+        remotePreview.style.display = 'block';
+        camSwitchBtn.style.display = 'none';
+      } else {
+        remotePreview.style.display = 'none';
+        if (videoDevices.length > 1) camSwitchBtn.style.display = 'inline-block';
+      }
+    }
+
     function broadcastMonitorState(extra = {}) {
       if (!remoteCamChannel) return;
       remoteCamChannel.send({
@@ -398,7 +447,7 @@
         payload: {
           eventName: activeCfg?.eventName || 'Photobooth',
           sessionId: activeCfg?.sessionId || 'default',
-          camSource: remoteCamOnline ? 'Capture: iPhone HD · Monitor: iPad' : 'Monitor & Capture: iPad Camera',
+          camSource: isIphoneActive() ? 'Capture: iPhone HD · Monitor: iPad' : 'Camera: iPad Built-in',
           ...extra,
         }
       });
@@ -408,7 +457,7 @@
       const clean = String(code || '').replace(/\D/g, '').slice(0, 6);
       const wrap = document.getElementById('camQrWrap');
       const box = document.getElementById('camQrBox');
-      if (clean.length < 4) {
+      if (preferredCam !== 'iphone' || clean.length < 4) {
         wrap.style.display = 'none';
         return;
       }
@@ -418,26 +467,10 @@
       camUrl.searchParams.set('pair', clean);
       new QRCode(box, {
         text: camUrl.toString(),
-        width: 140,
-        height: 140,
+        width: 132,
+        height: 132,
         correctLevel: QRCode.CorrectLevel.M,
       });
-    }
-
-    function updateCamBadge() {
-      const active = remoteCamOnline && (Date.now() - lastRemoteFrameAt < 12000);
-      if (active) {
-        camBadge.textContent = '📱 Cam: iPhone HD Ready';
-        camBadge.classList.add('ok');
-        remotePreview.style.display = 'block';
-        camSwitchBtn.style.display = 'none';
-      } else {
-        remoteCamOnline = false;
-        camBadge.textContent = pairCode ? '📱 Cam: iPad (iPhone Offline)' : '📱 Cam: iPad';
-        camBadge.classList.remove('ok');
-        remotePreview.style.display = 'none';
-        if (videoDevices.length > 1) camSwitchBtn.style.display = 'inline-block';
-      }
     }
 
     function startLocalMonitorFeed() {
@@ -469,7 +502,7 @@
         remoteCamChannel = null;
       }
       remoteCamOnline = false;
-      updateCamBadge();
+      syncCamModeUI();
       if (!pairCode) return;
 
       remoteCamChannel = sb.channel(`callas-remote-cam-${pairCode}`, {
@@ -480,7 +513,7 @@
         .on('broadcast', { event: 'cam_online' }, () => {
           remoteCamOnline = true;
           lastRemoteFrameAt = Date.now();
-          updateCamBadge();
+          syncCamModeUI();
           broadcastMonitorState();
         })
         .on('broadcast', { event: 'live_frame' }, ({ payload }) => {
@@ -488,7 +521,7 @@
             remotePreview.src = payload.dataUrl;
             remoteCamOnline = true;
             lastRemoteFrameAt = Date.now();
-            updateCamBadge();
+            syncCamModeUI();
           }
         })
         .on('broadcast', { event: 'photo_ready' }, ({ payload }) => {
@@ -519,7 +552,7 @@
         });
     }
 
-    setInterval(updateCamBadge, 3000);
+    setInterval(syncCamModeUI, 3000);
 
     function dataUrlToCanvas(srcUrl) {
       return new Promise((resolve, reject) => {
@@ -538,7 +571,7 @@
     }
 
     async function captureSingleShot() {
-      if (remoteCamChannel && remoteCamOnline) {
+      if (preferredCam === 'iphone' && remoteCamChannel && remoteCamOnline) {
         const shotId = `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
         setToast('Receiving HD photo from iPhone...');
         try {
@@ -1013,7 +1046,6 @@
       const useWelcome = showWelcome && activeCfg?.boothMode === 'welcome';
       welcomeView.style.display = useWelcome ? 'block' : 'none';
       pairPill.style.display = useWelcome ? 'block' : 'none';
-      camBadge.style.display = useWelcome ? 'block' : 'none';
       startBtn.style.display = useWelcome ? 'none' : 'block';
       if (cameraReady || remoteCamOnline) setToast('');
       broadcastMonitorState({ screen: 'Welcome', poseText: 'Pose: —', countdown: 0 });
@@ -1035,7 +1067,7 @@
 
         const devices = await navigator.mediaDevices.enumerateDevices();
         videoDevices = devices.filter((d) => d.kind === 'videoinput');
-        if (!remoteCamOnline) camSwitchBtn.style.display = videoDevices.length > 1 ? 'inline-block' : 'none';
+        if (!isIphoneActive()) camSwitchBtn.style.display = videoDevices.length > 1 ? 'inline-block' : 'none';
 
         const activeTrack = stream.getVideoTracks()[0];
         const label = (activeTrack?.label || '').toLowerCase();
@@ -1043,8 +1075,8 @@
         video.classList.toggle('mirrored', isMirrorCam);
         return true;
       } catch (err) {
-        if (!remoteCamOnline) setToast(err.message);
-        return remoteCamOnline;
+        if (!isIphoneActive()) setToast(err.message);
+        return isIphoneActive();
       }
     }
 
@@ -1090,7 +1122,7 @@
     }
 
     async function startSession() {
-      if (!remoteCamOnline && !(await ensureCamera())) return;
+      if (!isIphoneActive() && !(await ensureCamera())) return;
       if (activeCfg.overlayUrl) overlayImg = await loadImage(activeCfg.overlayUrl);
       const token = ++runToken;
 
@@ -1101,7 +1133,6 @@
       welcomeView.style.display = 'none';
       pickerOverlay.style.display = 'none';
       pairPill.style.display = 'none';
-      camBadge.style.display = 'none';
       resultView.style.display = 'none';
       startBtn.style.display = 'none';
       cancelBtn.style.display = 'flex';
@@ -1184,38 +1215,51 @@
       b.onclick = () => setCopies(b.dataset.copies);
     });
 
-    pairInput.oninput = () => renderCamQr(pairInput.value);
+    function openAdminModal() {
+      pairInput.value = pairCode;
+      syncCamModeUI();
+      pairModal.style.display = 'flex';
+    }
 
-    pairPill.onclick = () => {
-      pairInput.value = pairCode;
-      renderCamQr(pairCode);
-      pairModal.style.display = 'flex';
-      pairInput.focus();
+    pairInput.oninput = () => renderCamQr(pairInput.value);
+    pairPill.onclick = openAdminModal;
+
+    optCamIpad.onclick = () => {
+      preferredCam = 'ipad';
+      localStorage.setItem('callas_cam_mode', 'ipad');
+      syncCamModeUI();
+      broadcastMonitorState();
     };
-    camBadge.onclick = () => {
-      pairInput.value = pairCode;
-      renderCamQr(pairCode);
-      pairModal.style.display = 'flex';
-      pairInput.focus();
+
+    optCamIphone.onclick = () => {
+      preferredCam = 'iphone';
+      localStorage.setItem('callas_cam_mode', 'iphone');
+      syncCamModeUI();
+      broadcastMonitorState();
     };
+
     document.getElementById('closePairBtn').onclick = () => { pairModal.style.display = 'none'; };
+    document.getElementById('openAdminBtn').onclick = () => { location.href = './admin.html'; };
+
     document.getElementById('savePairBtn').onclick = () => {
       pairCode = pairInput.value.replace(/\D/g, '').slice(0, 6);
       if (pairCode) localStorage.setItem('callas_pair_code', pairCode);
       else localStorage.removeItem('callas_pair_code');
-      renderCamQr(pairCode);
+      localStorage.setItem('callas_cam_mode', preferredCam);
+      syncCamModeUI();
       pairModal.style.display = 'none';
       refreshPairStatus();
       connectRemoteCamera();
     };
 
+    // 3x tap di penjuru bawah kanan juga buka Admin Setup tanpa gangguan tetamu
     document.getElementById('secretEdit').onclick = () => {
       secretTaps++;
       clearTimeout(secretTimer);
       secretTimer = setTimeout(() => { secretTaps = 0; }, 1200);
       if (secretTaps >= 3) {
         secretTaps = 0;
-        location.href = './admin.html#template';
+        openAdminModal();
       }
     };
 
