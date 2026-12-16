@@ -1,0 +1,293 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Callas Booth — Live Screen Monitor</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet" />
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="./config.js"></script>
+  <style>
+    * { box-sizing: border-box; font-family: 'Plus Jakarta Sans', system-ui, sans-serif; }
+    html, body { margin: 0; width: 100%; height: 100%; background: #140b10; color: #fff; overflow: hidden; }
+
+    .layout { display: grid; grid-template-rows: auto 1fr; height: 100dvh; padding: 18px 22px; gap: 16px; }
+    .topbar {
+      display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px;
+      background: rgba(255, 232, 243, 0.08); border: 1px solid rgba(255, 255, 255, 0.16);
+      border-radius: 20px; padding: 12px 18px;
+    }
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .brand h1 { margin: 0; font-size: 18px; font-weight: 800; color: #ffd6e9; }
+
+    .badge {
+      padding: 6px 14px; border-radius: 999px; font-size: 12px; font-weight: 800;
+      background: rgba(255, 255, 255, 0.1); border: 1px solid rgba(255, 255, 255, 0.22); color: #ffd6e9;
+    }
+    .badge.ok { background: rgba(16, 185, 129, 0.22); border-color: #34d399; color: #d1fae5; }
+    .badge.busy { background: rgba(244, 114, 182, 0.26); border-color: #f472b6; color: #fce7f3; }
+
+    .pair-controls { display: flex; align-items: center; gap: 8px; }
+    .pair-controls input {
+      width: 118px; padding: 8px 12px; border-radius: 12px; border: 1px solid rgba(255,255,255,0.28);
+      background: rgba(0,0,0,0.35); color: #fff; font-size: 16px; font-weight: 800;
+      text-align: center; letter-spacing: 3px;
+    }
+    .btn {
+      padding: 9px 16px; border-radius: 12px; border: 0; font-size: 13px; font-weight: 800;
+      cursor: pointer; background: linear-gradient(135deg, #f28bb8, #e0639b); color: #fff;
+      transition: transform 0.14s ease, opacity 0.14s ease;
+    }
+    .btn:active:not(:disabled) { transform: scale(0.96); }
+    .btn:disabled { opacity: 0.4; cursor: default; }
+    .btn.alt { background: rgba(255, 255, 255, 0.14); border: 1px solid rgba(255, 255, 255, 0.25); }
+
+    .main-grid { display: grid; grid-template-columns: 1.55fr 1fr; gap: 18px; min-height: 0; }
+    @media (max-width: 900px) { .main-grid { grid-template-columns: 1fr; overflow-y: auto; } }
+
+    .panel {
+      background: rgba(255, 235, 245, 0.06); border: 1.5px solid rgba(255, 255, 255, 0.14);
+      border-radius: 24px; padding: 16px; display: flex; flex-direction: column; min-height: 0; position: relative;
+    }
+    .panel-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+    .panel-title { font-size: 13px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.8px; color: #f9a8d4; }
+
+    .screen-box {
+      flex: 1; background: #0c060a; border-radius: 18px; border: 1px solid rgba(255,255,255,0.12);
+      position: relative; overflow: hidden; display: flex; align-items: center; justify-content: center;
+    }
+    .screen-box img { width: 100%; height: 100%; object-fit: contain; display: none; }
+    .empty-msg { color: #9d7588; font-size: 14px; font-weight: 600; text-align: center; padding: 20px; }
+
+    .overlay-hud {
+      position: absolute; inset: 14px; pointer-events: none;
+      display: flex; flex-direction: column; justify-content: space-between;
+    }
+    .hud-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .hud-pill {
+      padding: 6px 14px; border-radius: 999px; background: rgba(20, 9, 15, 0.78);
+      backdrop-filter: blur(10px); border: 1px solid rgba(255,255,255,0.25); font-size: 12px; font-weight: 800;
+    }
+    .count-big {
+      align-self: center; font-size: 86px; font-weight: 800; color: #fff;
+      text-shadow: 0 6px 28px rgba(224, 99, 155, 0.9); display: none;
+    }
+
+    .strip-box {
+      flex: 1; background: #0c060a; border-radius: 18px; border: 1px solid rgba(255,255,255,0.12);
+      display: flex; align-items: center; justify-content: center; padding: 14px; overflow: hidden;
+    }
+    .strip-box img { max-width: 100%; max-height: 100%; border-radius: 12px; box-shadow: 0 12px 32px rgba(0,0,0,0.5); display: none; }
+
+    .remote-bar { display: flex; gap: 10px; margin-top: 14px; flex-wrap: wrap; }
+    .remote-bar button { flex: 1; padding: 12px; }
+    .log-line { margin-top: 10px; font-size: 12px; color: #d8b4c6; text-align: center; min-height: 18px; }
+  </style>
+</head>
+<body>
+  <div class="layout">
+    <div class="topbar">
+      <div class="brand">
+        <h1>📺 Callas Live Monitor</h1>
+        <span id="connBadge" class="badge">Disconnected</span>
+        <span id="stateBadge" class="badge">State: Idle</span>
+      </div>
+      <div class="pair-controls">
+        <input id="pairInput" maxlength="6" inputmode="numeric" placeholder="000000" />
+        <button id="connectBtn" class="btn">Connect</button>
+      </div>
+    </div>
+
+    <div class="main-grid">
+      <div class="panel">
+        <div class="panel-head">
+          <span class="panel-title">iPad Live Camera &amp; Session View</span>
+          <span id="camSourceLabel" style="font-size:12px;color:#d8b4c6;font-weight:700;">—</span>
+        </div>
+        <div class="screen-box">
+          <div id="liveEmpty" class="empty-msg">Waiting for live feed from iPad / iPhone...<br/><span style="font-size:12px;opacity:0.75;">Enter the same 6-digit Pair Code at top right.</span></div>
+          <img id="liveImg" alt="Live Feed" />
+          <div class="overlay-hud">
+            <div class="hud-row">
+              <span id="eventLabel" class="hud-pill">Event: —</span>
+              <span id="shotProgress" class="hud-pill">Pose: —</span>
+            </div>
+            <div id="countBig" class="count-big">3</div>
+            <div class="hud-row">
+              <span id="screenLabel" class="hud-pill">Screen: Welcome</span>
+              <span id="lastSeenLabel" class="hud-pill">Last update: —</span>
+            </div>
+          </div>
+        </div>
+        <div class="remote-bar">
+          <button id="remoteStartBtn" class="btn alt" disabled>▶ Remote Start</button>
+          <button id="remoteResetBtn" class="btn alt" disabled>↺ Reset iPad to Idle</button>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-head">
+          <span class="panel-title">Latest 4R Result Preview</span>
+          <span id="resultTime" style="font-size:12px;color:#d8b4c6;font-weight:700;">—</span>
+        </div>
+        <div class="strip-box">
+          <div id="resultEmpty" class="empty-msg">No completed photo strip yet in this session.</div>
+          <img id="resultImg" alt="4R Strip" />
+        </div>
+        <div class="remote-bar">
+          <button id="remotePrint1Btn" class="btn" disabled>🖨️ Print 1 Copy</button>
+          <button id="remotePrint2Btn" class="btn alt" disabled>🖨️ Print 2 Copies</button>
+        </div>
+        <div id="logLine" class="log-line"></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const sb = supabase.createClient(window.BOOTH_ENV.SUPABASE_URL, window.BOOTH_ENV.SUPABASE_ANON_KEY);
+    const pairInput = document.getElementById('pairInput');
+    const connBadge = document.getElementById('connBadge');
+    const stateBadge = document.getElementById('stateBadge');
+    const liveImg = document.getElementById('liveImg');
+    const liveEmpty = document.getElementById('liveEmpty');
+    const countBig = document.getElementById('countBig');
+    const eventLabel = document.getElementById('eventLabel');
+    const shotProgress = document.getElementById('shotProgress');
+    const screenLabel = document.getElementById('screenLabel');
+    const lastSeenLabel = document.getElementById('lastSeenLabel');
+    const camSourceLabel = document.getElementById('camSourceLabel');
+    const resultImg = document.getElementById('resultImg');
+    const resultEmpty = document.getElementById('resultEmpty');
+    const resultTime = document.getElementById('resultTime');
+    const logLine = document.getElementById('logLine');
+
+    const remoteStartBtn = document.getElementById('remoteStartBtn');
+    const remoteResetBtn = document.getElementById('remoteResetBtn');
+    const remotePrint1Btn = document.getElementById('remotePrint1Btn');
+    const remotePrint2Btn = document.getElementById('remotePrint2Btn');
+
+    let pairCode = (new URLSearchParams(location.search).get('pair') || localStorage.getItem('callas_pair_code') || '').replace(/\D/g, '').slice(0, 6);
+    let channel = null;
+    let latestResult = null;
+    let countClearTimer = null;
+
+    function setLog(msg) { logLine.textContent = msg || ''; }
+
+    function markUpdated() {
+      lastSeenLabel.textContent = 'Updated: ' + new Date().toLocaleTimeString();
+    }
+
+    function applyState(payload) {
+      if (!payload) return;
+      markUpdated();
+      if (payload.eventName) eventLabel.textContent = `Event: ${payload.eventName}`;
+      if (payload.camSource) camSourceLabel.textContent = payload.camSource;
+      if (payload.screen) {
+        screenLabel.textContent = `Screen: ${payload.screen}`;
+        stateBadge.textContent = `State: ${payload.screen}`;
+        stateBadge.classList.toggle('busy', payload.screen !== 'Welcome');
+      }
+      if (payload.poseText) shotProgress.textContent = payload.poseText;
+
+      if (payload.countdown) {
+        countBig.style.display = 'block';
+        countBig.textContent = payload.countdown;
+        clearTimeout(countClearTimer);
+        countClearTimer = setTimeout(() => { countBig.style.display = 'none'; }, 1200);
+      } else if (payload.countdown === 0) {
+        countBig.style.display = 'none';
+      }
+
+      if (payload.resultUrl) {
+        latestResult = payload;
+        resultImg.src = payload.resultUrl;
+        resultImg.style.display = 'block';
+        resultEmpty.style.display = 'none';
+        resultTime.textContent = new Date().toLocaleTimeString();
+        remotePrint1Btn.disabled = false;
+        remotePrint2Btn.disabled = false;
+      }
+    }
+
+    function connect(code) {
+      pairCode = String(code || '').replace(/\D/g, '').slice(0, 6);
+      pairInput.value = pairCode;
+      if (!pairCode) return;
+      localStorage.setItem('callas_pair_code', pairCode);
+
+      if (channel) sb.removeChannel(channel);
+      connBadge.textContent = 'Connecting...';
+      connBadge.classList.remove('ok');
+
+      channel = sb.channel(`callas-remote-cam-${pairCode}`, {
+        config: { broadcast: { self: false } }
+      });
+
+      channel
+        .on('broadcast', { event: 'live_frame' }, ({ payload }) => {
+          if (payload?.dataUrl) {
+            liveImg.src = payload.dataUrl;
+            liveImg.style.display = 'block';
+            liveEmpty.style.display = 'none';
+            markUpdated();
+          }
+        })
+        .on('broadcast', { event: 'ipad_state' }, ({ payload }) => {
+          applyState(payload);
+        })
+        .subscribe((status) => {
+          if (status === 'SUBSCRIBED') {
+            connBadge.textContent = `Connected · Pair ${pairCode}`;
+            connBadge.classList.add('ok');
+            remoteStartBtn.disabled = false;
+            remoteResetBtn.disabled = false;
+            channel.send({ type: 'broadcast', event: 'monitor_ping', payload: {} });
+          }
+        });
+    }
+
+    async function sendRemotePrint(copies) {
+      if (!latestResult?.resultUrl) return;
+      remotePrint1Btn.disabled = true;
+      remotePrint2Btn.disabled = true;
+      setLog(`Sending ${copies} ${copies > 1 ? 'copies' : 'copy'} to Print Station...`);
+
+      const { error } = await sb.from('print_jobs').insert({
+        pair_code: pairCode,
+        session_id: latestResult.sessionId || 'default',
+        session_name: latestResult.eventName || 'General',
+        photo_id: latestResult.photoId || `${Date.now()}`,
+        image_url: latestResult.resultUrl,
+        copies,
+        status: 'pending'
+      });
+
+      remotePrint1Btn.disabled = false;
+      remotePrint2Btn.disabled = false;
+      if (error) {
+        setLog('Print error: ' + error.message);
+      } else {
+        setLog(`Sent ${copies} ${copies > 1 ? 'copies' : 'copy'} to Print Station!`);
+      }
+    }
+
+    document.getElementById('connectBtn').onclick = () => connect(pairInput.value);
+    remoteStartBtn.onclick = () => {
+      if (!channel) return;
+      channel.send({ type: 'broadcast', event: 'monitor_cmd', payload: { cmd: 'start' } });
+      setLog('Sent Remote Start command to iPad.');
+    };
+    remoteResetBtn.onclick = () => {
+      if (!channel) return;
+      channel.send({ type: 'broadcast', event: 'monitor_cmd', payload: { cmd: 'reset' } });
+      setLog('Sent Reset command to iPad.');
+    };
+    remotePrint1Btn.onclick = () => sendRemotePrint(1);
+    remotePrint2Btn.onclick = () => sendRemotePrint(2);
+
+    if (pairCode) connect(pairCode);
+  </script>
+</body>
+</html>
