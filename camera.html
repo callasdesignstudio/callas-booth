@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <title>Callas Booth — iPhone Remote Camera</title>
+  <title>Callas Booth — iPhone HD Camera</title>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="./config.js"></script>
   <style>
@@ -19,7 +19,7 @@
       display: flex; align-items: center; justify-content: space-between;
     }
     .hud-top { top: 0; padding-top: max(18px, env(safe-area-inset-top)); background: linear-gradient(to bottom, rgba(0,0,0,0.72), transparent); }
-    .hud-bottom { bottom: 0; padding-bottom: max(26px, env(safe-area-inset-bottom)); justify-content: center; gap: 12px; background: linear-gradient(to top, rgba(0,0,0,0.8), transparent); }
+    .hud-bottom { bottom: 0; padding-bottom: max(26px, env(safe-area-inset-bottom)); justify-content: center; gap: 10px; flex-wrap: wrap; background: linear-gradient(to top, rgba(0,0,0,0.85), transparent); }
 
     .badge {
       padding: 8px 14px; border-radius: 999px; font-size: 13px; font-weight: 700;
@@ -29,8 +29,8 @@
     .badge.ok { background: rgba(16, 185, 129, 0.28); border-color: #34d399; color: #d1fae5; }
 
     button {
-      border: 1px solid rgba(255,255,255,0.45); border-radius: 999px; padding: 12px 20px;
-      font-size: 14px; font-weight: 700; background: rgba(45, 20, 34, 0.65); color: #fff;
+      border: 1px solid rgba(255,255,255,0.45); border-radius: 999px; padding: 11px 16px;
+      font-size: 13px; font-weight: 700; background: rgba(45, 20, 34, 0.72); color: #fff;
       backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); cursor: pointer;
     }
 
@@ -53,11 +53,12 @@
 
   <div class="hud-top">
     <div id="statusBadge" class="badge">Connecting...</div>
+    <div id="resBadge" class="badge">HD</div>
     <div id="pairBadge" class="badge">Pair: —</div>
   </div>
 
   <div class="hud-bottom">
-    <button id="flipBtn">🔄 Flip Lens (Back / Front)</button>
+    <button id="lensBtn">📸 Switch Lens (1x / Ultra / Front)</button>
     <button id="changePairBtn">🔗 Pair Code</button>
   </div>
 
@@ -65,58 +66,123 @@
     <h2 style="font-size:22px;margin-bottom:6px;">Connect to iPad Booth</h2>
     <p style="font-size:14px;color:#ffd6e9;">Enter the 6-digit Pair Code shown on your iPad</p>
     <input id="codeInput" maxlength="6" inputmode="numeric" placeholder="000000" />
-    <button id="connectBtn" style="background:#e0639b;border:0;padding:14px 36px;font-size:16px;">Start Remote Camera</button>
+    <button id="connectBtn" style="background:#e0639b;border:0;padding:14px 36px;font-size:16px;">Start HD Camera</button>
   </div>
 
   <script>
     const sb = supabase.createClient(window.BOOTH_ENV.SUPABASE_URL, window.BOOTH_ENV.SUPABASE_ANON_KEY);
     const video = document.getElementById('cam');
     const statusBadge = document.getElementById('statusBadge');
+    const resBadge = document.getElementById('resBadge');
     const pairBadge = document.getElementById('pairBadge');
+    const lensBtn = document.getElementById('lensBtn');
     const flashEl = document.getElementById('flash');
     const pairBox = document.getElementById('pairBox');
     const codeInput = document.getElementById('codeInput');
 
     const params = new URLSearchParams(location.search);
     let pairCode = (params.get('pair') || localStorage.getItem('callas_cam_pair') || '').replace(/\D/g, '').slice(0, 6);
-    let facingMode = 'environment'; // Kamera belakang iPhone (paling tajam)
+    let devices = [];
+    let currentIdx = 0;
+    let isMirror = false;
     let stream = null;
     let channel = null;
     let previewTimer = null;
 
-    async function startCamera() {
+    async function loadCameraList() {
+      // Minta akses awal untuk dapatkan senarai semua lensa iPhone 12 Pro
+      const temp = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }, audio: false });
+      temp.getTracks().forEach(t => t.stop());
+
+      const all = await navigator.mediaDevices.enumerateDevices();
+      devices = all.filter(d => d.kind === 'videoinput');
+
+      // Cari kanta utama belakang 1x ("Back Camera" / bukan Ultra Wide / bukan Telephoto / bukan Front)
+      const mainBackIdx = devices.findIndex(d =>
+        /back/i.test(d.label) && !/ultra|wide|telephoto|dual|triple|front/i.test(d.label)
+      );
+      const anyBackIdx = devices.findIndex(d => /back|rear|environment/i.test(d.label));
+      currentIdx = mainBackIdx >= 0 ? mainBackIdx : (anyBackIdx >= 0 ? anyBackIdx : 0);
+    }
+
+    async function startSelectedLens() {
       try {
         if (stream) stream.getTracks().forEach(t => t.stop());
-        stream = await navigator.mediaDevices.getUserMedia({
-          video: { facingMode, width: { ideal: 1920 }, height: { ideal: 1440 } },
-          audio: false
-        });
+        const dev = devices[currentIdx];
+        const videoConstraints = dev?.deviceId
+          ? {
+              deviceId: { exact: dev.deviceId },
+              width: { ideal: 4032, min: 1920 },
+              height: { ideal: 3024, min: 1080 }
+            }
+          : {
+              facingMode: 'environment',
+              width: { ideal: 4032, min: 1920 },
+              height: { ideal: 3024, min: 1080 }
+            };
+
+        stream = await navigator.mediaDevices.getUserMedia({ video: videoConstraints, audio: false });
         video.srcObject = stream;
         await video.play();
-        video.classList.toggle('mirrored', facingMode === 'user');
+
+        const track = stream.getVideoTracks()[0];
+        const settings = track.getSettings();
+        const label = dev?.label || track.label || 'Camera';
+
+        // Hidupkan auto-focus & auto-exposure berterusan jika disokong
+        const caps = track.getCapabilities ? track.getCapabilities() : {};
+        const advanced = [];
+        if (caps.focusMode?.includes('continuous')) advanced.push({ focusMode: 'continuous' });
+        if (caps.exposureMode?.includes('continuous')) advanced.push({ exposureMode: 'continuous' });
+        if (advanced.length) track.applyConstraints({ advanced }).catch(() => {});
+
+        isMirror = /front|user/i.test(label);
+        video.classList.toggle('mirrored', isMirror);
+
+        const shortName = label.replace(/camera/i, '').trim() || `Lens ${currentIdx + 1}`;
+        lensBtn.textContent = `📸 ${shortName}`;
+        resBadge.textContent = `${settings.width || video.videoWidth}×${settings.height || video.videoHeight}`;
       } catch (err) {
-        alert('Sila benarkan akses kamera pada Safari iPhone: ' + err.message);
+        alert('Ralat kamera iPhone: ' + err.message);
       }
     }
 
-    function captureFrame(maxWidth, quality, doFlash) {
-      if (doFlash) {
-        flashEl.classList.add('on');
-        setTimeout(() => flashEl.classList.remove('on'), 160);
-      }
+    function capturePreviewDataUrl() {
       const vw = video.videoWidth || 1280;
       const vh = video.videoHeight || 960;
-      const scale = maxWidth && vw > maxWidth ? maxWidth / vw : 1;
+      const scale = vw > 480 ? 480 / vw : 1;
       const c = document.createElement('canvas');
       c.width = Math.round(vw * scale);
       c.height = Math.round(vh * scale);
       const ctx = c.getContext('2d');
-      if (facingMode === 'user') {
+      if (isMirror) {
         ctx.translate(c.width, 0);
         ctx.scale(-1, 1);
       }
       ctx.drawImage(video, 0, 0, c.width, c.height);
-      return c.toDataURL('image/jpeg', quality);
+      return c.toDataURL('image/jpeg', 0.55);
+    }
+
+    function captureFullHdBlob() {
+      flashEl.classList.add('on');
+      setTimeout(() => flashEl.classList.remove('on'), 160);
+
+      const vw = video.videoWidth || 1920;
+      const vh = video.videoHeight || 1440;
+      // Kekalkan resolusi tinggi (sehingga 2600px) supaya sangat tajam untuk cetakan 4R
+      const scale = vw > 2600 ? 2600 / vw : 1;
+      const c = document.createElement('canvas');
+      c.width = Math.round(vw * scale);
+      c.height = Math.round(vh * scale);
+      const ctx = c.getContext('2d');
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = 'high';
+      if (isMirror) {
+        ctx.translate(c.width, 0);
+        ctx.scale(-1, 1);
+      }
+      ctx.drawImage(video, 0, 0, c.width, c.height);
+      return new Promise((resolve) => c.toBlob(resolve, 'image/jpeg', 0.96));
     }
 
     function connectChannel(code) {
@@ -139,40 +205,49 @@
 
       channel
         .on('broadcast', { event: 'snap' }, async ({ payload }) => {
-          const hdDataUrl = captureFrame(1600, 0.92, true);
-          await channel.send({
-            type: 'broadcast',
-            event: 'photo_ready',
-            payload: { shotId: payload?.shotId, dataUrl: hdDataUrl }
+          const shotId = payload?.shotId || `${Date.now()}`;
+          const blob = await captureFullHdBlob();
+          const path = `remote-shots/${code}-${shotId}.jpg`;
+
+          const { error } = await sb.storage.from('booth-assets').upload(path, blob, {
+            contentType: 'image/jpeg',
+            upsert: true
           });
+
+          if (!error) {
+            const { data } = sb.storage.from('booth-assets').getPublicUrl(path);
+            await channel.send({
+              type: 'broadcast',
+              event: 'photo_ready',
+              payload: { shotId, publicUrl: data.publicUrl }
+            });
+          }
         })
         .on('broadcast', { event: 'ping_cam' }, () => {
-          channel.send({ type: 'broadcast', event: 'cam_online', payload: { facingMode } });
+          channel.send({ type: 'broadcast', event: 'cam_online', payload: {} });
         })
         .subscribe((state) => {
           if (state === 'SUBSCRIBED') {
-            statusBadge.textContent = '● Connected to iPad';
+            statusBadge.textContent = '● HD Ready';
             statusBadge.classList.add('ok');
-            channel.send({ type: 'broadcast', event: 'cam_online', payload: { facingMode } });
+            channel.send({ type: 'broadcast', event: 'cam_online', payload: {} });
 
-            // Hantar live preview ringan ke skrin iPad (5 fps)
             previewTimer = setInterval(() => {
               if (!video.videoWidth) return;
-              const previewUrl = captureFrame(480, 0.55, false);
               channel.send({
                 type: 'broadcast',
                 event: 'live_frame',
-                payload: { dataUrl: previewUrl }
+                payload: { dataUrl: capturePreviewDataUrl() }
               });
             }, 200);
           }
         });
     }
 
-    document.getElementById('flipBtn').onclick = async () => {
-      facingMode = facingMode === 'environment' ? 'user' : 'environment';
-      await startCamera();
-      if (channel) channel.send({ type: 'broadcast', event: 'cam_online', payload: { facingMode } });
+    lensBtn.onclick = async () => {
+      if (devices.length < 2) return;
+      currentIdx = (currentIdx + 1) % devices.length;
+      await startSelectedLens();
     };
 
     document.getElementById('changePairBtn').onclick = () => {
@@ -185,7 +260,11 @@
       connectChannel(pairCode);
     };
 
-    startCamera().then(() => connectChannel(pairCode));
+    (async () => {
+      await loadCameraList();
+      await startSelectedLens();
+      connectChannel(pairCode);
+    })();
   </script>
 </body>
 </html>
