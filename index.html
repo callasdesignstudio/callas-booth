@@ -75,7 +75,6 @@
     }
     .tap-start:active:not(:disabled) { transform: translateX(-50%) scale(0.96); }
 
-    /* Kemas & kotak tepat untuk preview thumbnail bawah */
     .strip {
       position: fixed; left: 50%; bottom: max(24px, env(safe-area-inset-bottom)); transform: translateX(-50%);
       z-index: 18; display: none; align-items: center; justify-content: center; gap: 12px;
@@ -126,7 +125,6 @@
     .welcome-start:active:not(:disabled) { transform: translate(-50%, -50%) scale(0.96); }
     .secret-edit { position: absolute; bottom: 0; right: 0; z-index: 4; width: 84px; height: 84px; background: transparent; border: 0; }
 
-    /* Center & kemaskan Choose Your Frame */
     .picker-overlay {
       position: fixed; inset: 0; z-index: 33;
       background: radial-gradient(circle at top, rgba(64, 26, 46, 0.94), rgba(22, 10, 17, 0.97));
@@ -377,6 +375,8 @@
     let remoteCamOnline = false;
     let lastRemoteFrameAt = 0;
     let pendingShotResolvers = new Map();
+    let localMonitorTimer = null;
+    let sendingMonitorFrame = false;
 
     let audioCtx = null;
     let startAudioEl = null;
@@ -389,6 +389,20 @@
 
     const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     const setToast = (t) => { toastEl.textContent = t || ''; };
+
+    function broadcastMonitorState(extra = {}) {
+      if (!remoteCamChannel) return;
+      remoteCamChannel.send({
+        type: 'broadcast',
+        event: 'ipad_state',
+        payload: {
+          eventName: activeCfg?.eventName || 'Photobooth',
+          sessionId: activeCfg?.sessionId || 'default',
+          camSource: remoteCamOnline ? 'Capture: iPhone HD · Monitor: iPad' : 'Monitor & Capture: iPad Camera',
+          ...extra,
+        }
+      });
+    }
 
     function renderCamQr(code) {
       const clean = String(code || '').replace(/\D/g, '').slice(0, 6);
@@ -410,31 +424,43 @@
       });
     }
 
-    function stopLocalCamera() {
-      if (video.srcObject) {
-        video.srcObject.getTracks().forEach((t) => t.stop());
-        video.srcObject = null;
-      }
-      cameraReady = false;
-    }
-
     function updateCamBadge() {
       const active = remoteCamOnline && (Date.now() - lastRemoteFrameAt < 12000);
       if (active) {
         camBadge.textContent = '📱 Cam: iPhone HD Ready';
         camBadge.classList.add('ok');
         remotePreview.style.display = 'block';
-        video.style.display = 'none';
         camSwitchBtn.style.display = 'none';
-        stopLocalCamera();
       } else {
         remoteCamOnline = false;
         camBadge.textContent = pairCode ? '📱 Cam: iPad (iPhone Offline)' : '📱 Cam: iPad';
         camBadge.classList.remove('ok');
         remotePreview.style.display = 'none';
-        video.style.display = 'block';
         if (videoDevices.length > 1) camSwitchBtn.style.display = 'inline-block';
       }
+    }
+
+    function startLocalMonitorFeed() {
+      if (localMonitorTimer) clearInterval(localMonitorTimer);
+      const monCanvas = document.createElement('canvas');
+      const monCtx = monCanvas.getContext('2d');
+
+      localMonitorTimer = setInterval(async () => {
+        if (!remoteCamChannel || !cameraReady || !video.videoWidth || sendingMonitorFrame) return;
+        sendingMonitorFrame = true;
+        try {
+          monCanvas.width = 240;
+          monCanvas.height = Math.round((video.videoHeight / video.videoWidth) * 240) || 180;
+          drawCover(monCtx, video, 0, 0, monCanvas.width, monCanvas.height, isMirrorCam);
+          await remoteCamChannel.send({
+            type: 'broadcast',
+            event: 'live_frame',
+            payload: { dataUrl: monCanvas.toDataURL('image/jpeg', 0.38) }
+          });
+        } finally {
+          sendingMonitorFrame = false;
+        }
+      }, 450);
     }
 
     function connectRemoteCamera() {
@@ -455,9 +481,10 @@
           remoteCamOnline = true;
           lastRemoteFrameAt = Date.now();
           updateCamBadge();
+          broadcastMonitorState();
         })
         .on('broadcast', { event: 'live_frame' }, ({ payload }) => {
-          if (payload?.dataUrl) {
+          if (payload?.dataUrl && payload?.fromPhone) {
             remotePreview.src = payload.dataUrl;
             remoteCamOnline = true;
             lastRemoteFrameAt = Date.now();
@@ -472,9 +499,22 @@
             resolver(imgSource);
           }
         })
+        .on('broadcast', { event: 'monitor_ping' }, () => {
+          broadcastMonitorState({
+            screen: resultView.style.display === 'flex' ? 'Result Preview' : (welcomeView.style.display === 'block' ? 'Welcome' : 'In Session'),
+            resultUrl: finalPublicUrl || '',
+            photoId: currentPhotoId || ''
+          });
+        })
+        .on('broadcast', { event: 'monitor_cmd' }, ({ payload }) => {
+          if (payload?.cmd === 'start') handleStartClick();
+          if (payload?.cmd === 'reset') resetToIdle(true);
+        })
         .subscribe((state) => {
           if (state === 'SUBSCRIBED') {
             remoteCamChannel.send({ type: 'broadcast', event: 'ping_cam', payload: {} });
+            broadcastMonitorState({ screen: 'Welcome' });
+            startLocalMonitorFeed();
           }
         });
     }
@@ -810,6 +850,7 @@
         const digit = steps - stepIdx;
         ringNum.textContent = digit;
         playCountdownTone(digit);
+        broadcastMonitorState({ screen: 'Countdown', countdown: digit });
 
         const stepStart = performance.now();
         while (true) {
@@ -827,6 +868,7 @@
       }
 
       ringWrap.style.display = 'none';
+      broadcastMonitorState({ countdown: 0 });
       return true;
     }
 
@@ -916,6 +958,12 @@
         correctLevel: QRCode.CorrectLevel.M,
       });
 
+      broadcastMonitorState({
+        screen: 'Result Preview',
+        resultUrl: finalPublicUrl,
+        photoId
+      });
+
       if (window.BOOTH_ENV.DRIVE_WEBHOOK_URL) {
         const reader = new FileReader();
         reader.onloadend = () => {
@@ -968,18 +1016,18 @@
       camBadge.style.display = useWelcome ? 'block' : 'none';
       startBtn.style.display = useWelcome ? 'none' : 'block';
       if (cameraReady || remoteCamOnline) setToast('');
+      broadcastMonitorState({ screen: 'Welcome', poseText: 'Pose: —', countdown: 0 });
     }
 
     async function ensureCamera(deviceId = '') {
-      if (remoteCamOnline) return true;
       try {
         if (video.srcObject && !deviceId && cameraReady) return true;
         if (video.srcObject) {
           video.srcObject.getTracks().forEach((t) => t.stop());
         }
         const constraints = deviceId
-          ? { video: { deviceId: { exact: deviceId }, width: { ideal: 1600 }, height: { ideal: 1200 } }, audio: false }
-          : { video: { facingMode: 'user', width: { ideal: 1600 }, height: { ideal: 1200 } }, audio: false };
+          ? { video: { deviceId: { exact: deviceId }, width: { ideal: 1280 }, height: { ideal: 960 } }, audio: false }
+          : { video: { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 960 } }, audio: false };
         const stream = await navigator.mediaDevices.getUserMedia(constraints);
         video.srcObject = stream;
         await video.play();
@@ -1029,6 +1077,7 @@
 
       welcomeView.style.display = 'none';
       pickerOverlay.style.display = 'flex';
+      broadcastMonitorState({ screen: 'Choosing Frame' });
     }
 
     async function handleStartClick() {
@@ -1059,12 +1108,14 @@
       stripEl.style.display = 'flex';
       buildStrip(uniquePoseList.length);
       setToast('');
+      broadcastMonitorState({ screen: 'In Session', poseText: `Pose: 1 / ${uniquePoseList.length}` });
 
       await sleep(700);
 
       for (let i = 0; i < uniquePoseList.length; i++) {
         const poseIdx = uniquePoseList[i];
         stripEl.children[i]?.classList.add('active');
+        broadcastMonitorState({ screen: 'In Session', poseText: `Pose: ${i + 1} / ${uniquePoseList.length}` });
         const ok = await runCountdown(activeCfg.countdownSec, token);
         if (!ok) return;
 
@@ -1089,6 +1140,7 @@
       cancelBtn.style.display = 'none';
       stripEl.style.display = 'none';
       setToast('Preparing 4R strip...');
+      broadcastMonitorState({ screen: 'Composing 4R...' });
 
       finalBlob = await compose4R(shotsByPoseMap);
       currentPhotoId = `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
@@ -1121,8 +1173,7 @@
         setInterval(refreshPairStatus, 10000);
 
         if (activeCfg.overlayUrl) overlayImg = await loadImage(activeCfg.overlayUrl);
-        await sleep(1200);
-        if (!remoteCamOnline) await ensureCamera();
+        await ensureCamera();
         if (cameraReady || remoteCamOnline) setToast('');
       } catch (err) {
         setToast(err.message);
