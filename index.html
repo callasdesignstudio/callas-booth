@@ -298,14 +298,14 @@
       <div class="timer-badge" id="previewTimer">Closing in 20s</div>
       <div class="qr-box" id="qrBox">Generating QR...</div>
       <div style="font-size:12px;color:#ffd9eb;font-weight:600;">Scan QR to download softcopy</div>
-      <div style="font-size:13px;color:#ffeaf4;font-weight:700;">How many 4R copies? (max 3)</div>
+      <div style="font-size:13px;color:#ffeaf4;font-weight:700;">Extra 4R copies? (max 3)</div>
       <div class="copies" id="copiesRow">
         <button type="button" data-copies="1" class="active">1</button>
         <button type="button" data-copies="2">2</button>
         <button type="button" data-copies="3">3</button>
       </div>
       <div class="result-actions">
-        <button id="printBtn" class="glass-btn">Print</button>
+        <button id="printBtn" class="glass-btn">Print Extra</button>
         <button id="retakeBtn" class="alt">Retake</button>
       </div>
     </div>
@@ -1184,6 +1184,25 @@
       setToast('');
       startPreviewTimer();
       await publishSoftcopy(currentPhotoId, finalBlob);
+
+      // AUTO-PRINT: Terus hantar 1 salinan ke print-agent.html sebaik sahaja gambar siap
+      if (finalPublicUrl && token === runToken) {
+        setToast('Auto-sending 1 copy to printer...');
+        const { error } = await sb.from('print_jobs').insert({
+          pair_code: pairCode || '',
+          session_id: activeCfg.sessionId || 'default',
+          session_name: activeCfg.eventName || 'General',
+          photo_id: currentPhotoId,
+          image_url: finalPublicUrl,
+          copies: 1,
+          status: 'pending'
+        });
+        if (!error) {
+          setToast('✓ Auto-sent to printer! Scan QR for softcopy.');
+        } else {
+          setToast(error.message);
+        }
+      }
     }
 
     async function init() {
@@ -1252,7 +1271,6 @@
       connectRemoteCamera();
     };
 
-    // 3x tap di penjuru bawah kanan juga buka Admin Setup tanpa gangguan tetamu
     document.getElementById('secretEdit').onclick = () => {
       secretTaps++;
       clearTimeout(secretTimer);
@@ -1274,7 +1292,7 @@
       if (!finalBlob) return;
       clearPreviewTimer();
       printBtn.disabled = true;
-      setToast(`Sending ${selectedCopies} ${selectedCopies > 1 ? 'copies' : 'copy'} to Print Station...`);
+      setToast(`Sending ${selectedCopies} extra ${selectedCopies > 1 ? 'copies' : 'copy'} to Print Station...`);
 
       try {
         if (!finalPublicUrl) {
@@ -1294,7 +1312,7 @@
 
         if (error) throw new Error(error.message);
 
-        setToast(`Sent ${selectedCopies} ${selectedCopies > 1 ? 'copies' : 'copy'} to printer!`);
+        setToast(`Sent ${selectedCopies} extra ${selectedCopies > 1 ? 'copies' : 'copy'} to printer!`);
         await sleep(1600);
         resetToIdle(true);
       } catch (err) {
