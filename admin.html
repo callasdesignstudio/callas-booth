@@ -164,6 +164,7 @@
       position: absolute; border: 2.5px dashed #d94e8f; background: rgba(217, 78, 143, 0.24);
       cursor: move; display: flex; flex-direction: column; align-items: center; justify-content: center;
       font-weight: 800; color: #8c2352; z-index: 5; font-size: 14px; text-align: center;
+      transform-origin: center center;
     }
     .slot.active { border-style: solid; background: rgba(217, 78, 143, 0.38); box-shadow: 0 0 0 2px #fff; z-index: 6; }
     .slot small { font-size: 10px; background: rgba(255,255,255,0.9); padding: 1px 6px; border-radius: 99px; margin-top: 2px; }
@@ -513,6 +514,21 @@
                     <input type="number" id="slotInputH" />
                   </div>
                 </div>
+
+                <div style="margin-top:10px;padding-top:10px;border-top:1px dashed #e7c8d8;">
+                  <div class="row" style="justify-content:space-between;margin-bottom:4px;">
+                    <span style="font-size:11px;font-weight:800;color:var(--accent-dark);">Rotate (°): <b id="slotRotLabel">0°</b></span>
+                    <div class="row" style="gap:4px;">
+                      <button class="alt" type="button" data-rot="-90" style="padding:3px 7px;font-size:10.5px;">-90°</button>
+                      <button class="alt" type="button" data-rot="0" style="padding:3px 7px;font-size:10.5px;">0°</button>
+                      <button class="alt" type="button" data-rot="90" style="padding:3px 7px;font-size:10.5px;">90°</button>
+                    </div>
+                  </div>
+                  <div class="row" style="gap:8px;">
+                    <input type="range" id="slotRotRange" min="-180" max="180" value="0" style="flex:1;padding:0;" />
+                    <input type="number" id="slotInputRot" min="-180" max="180" value="0" style="width:68px;padding:6px;text-align:center;font-weight:700;font-size:12.5px;border-radius:10px;" />
+                  </div>
+                </div>
               </div>
 
               <button id="saveTplBtn" style="width:100%;margin-top:14px;">Save 4R Template</button>
@@ -677,6 +693,7 @@
           y: padY + r * (h + gap),
           w,
           h,
+          rotation: 0,
           poseIndex: 0
         };
       });
@@ -724,6 +741,7 @@
         if (!Array.isArray(t.slots) || !t.slots.length) t.slots = defaultSlotsFor(4, t.orientation);
         t.slots.forEach((s, idx) => {
           if (typeof s.poseIndex !== 'number') s.poseIndex = Math.floor(idx / 2);
+          if (typeof s.rotation !== 'number') s.rotation = 0;
         });
       }
       return t;
@@ -1249,6 +1267,7 @@
           y: Math.round(r.y),
           w: Math.round(r.w),
           h: Math.round(r.h),
+          rotation: 0,
           poseIndex: 0
         }));
         assignPairedPoses(tpl.slots, tpl.orientation);
@@ -1560,6 +1579,11 @@
       document.getElementById('slotInputW').value = s.w;
       document.getElementById('slotInputH').value = s.h;
 
+      const rot = Number(s.rotation) || 0;
+      document.getElementById('slotRotRange').value = rot;
+      document.getElementById('slotInputRot').value = rot;
+      document.getElementById('slotRotLabel').textContent = rot + '°';
+
       const poseSel = document.getElementById('slotPoseSelect');
       poseSel.innerHTML = Array.from({ length: tpl.slots.length }, (_, pIdx) => `
         <option value="${pIdx}" ${s.poseIndex === pIdx ? 'selected' : ''}>Camera Pose #${pIdx + 1}</option>
@@ -1614,6 +1638,7 @@
         box.style.top = (s.y / SCALE) + 'px';
         box.style.width = (s.w / SCALE) + 'px';
         box.style.height = (s.h / SCALE) + 'px';
+        box.style.transform = `rotate(${Number(s.rotation) || 0}deg)`;
         box.innerHTML = `<span>Box ${i + 1}</span><small>Pose #${(s.poseIndex ?? i) + 1}</small>`;
 
         const handle = document.createElement('div');
@@ -1744,6 +1769,19 @@
         tpl.slots[activeSlot][axis.toLowerCase()] = val;
         renderSlots();
       };
+    });
+
+    function setActiveSlotRotation(deg) {
+      const tpl = getActiveTpl();
+      if (!tpl || !tpl.slots[activeSlot]) return;
+      const val = Math.max(-180, Math.min(180, Math.round(Number(deg) || 0)));
+      tpl.slots[activeSlot].rotation = val;
+      renderSlots();
+    }
+    document.getElementById('slotRotRange').oninput = (e) => setActiveSlotRotation(e.target.value);
+    document.getElementById('slotInputRot').oninput = (e) => setActiveSlotRotation(e.target.value);
+    document.querySelectorAll('[data-rot]').forEach((b) => {
+      b.onclick = () => setActiveSlotRotation(b.dataset.rot);
     });
 
     function getSessionTplIds(s) {
