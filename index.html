@@ -955,7 +955,16 @@
         const poseIdx = typeof slot.poseIndex === 'number' ? slot.poseIndex : i;
         const shot = shotsByPoseMap.get(poseIdx) || Array.from(shotsByPoseMap.values())[0];
         if (!shot) return;
-        drawCover(ctx, shot, slot.x, slot.y, slot.w, slot.h, false);
+        const rot = Number(slot.rotation) || 0;
+        if (rot !== 0) {
+          ctx.save();
+          ctx.translate(slot.x + slot.w / 2, slot.y + slot.h / 2);
+          ctx.rotate((rot * Math.PI) / 180);
+          drawCover(ctx, shot, -slot.w / 2, -slot.h / 2, slot.w, slot.h, false);
+          ctx.restore();
+        } else {
+          drawCover(ctx, shot, slot.x, slot.y, slot.w, slot.h, false);
+        }
       });
 
       if (overlayImg) {
