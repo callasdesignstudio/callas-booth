@@ -19,6 +19,16 @@
       box-shadow: 0 14px 32px rgba(190, 94, 140, 0.12);
     }
     .row { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+    .stats-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 14px; margin-bottom: 16px; }
+    .stat-tile {
+      border-radius: 22px; padding: 16px 20px; border: 1.5px solid #fff;
+      box-shadow: 0 10px 24px rgba(190, 94, 140, 0.1);
+      display: flex; align-items: center; justify-content: space-between;
+    }
+    .stat-tile.queue { background: linear-gradient(135deg, #fff5df, #ffebc2); color: #78350f; }
+    .stat-tile.printed { background: linear-gradient(135deg, #dcfce7, #bbf7d0); color: #14532d; }
+    .stat-label { font-size: 13px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.6px; opacity: 0.85; }
+    .stat-num { font-size: 36px; font-weight: 800; line-height: 1; }
     .code-box {
       font-size: 36px; font-weight: 800; letter-spacing: 6px; color: #a62b67;
       background: #fff0f7; padding: 10px 20px; border-radius: 18px; border: 2px dashed #e484b1;
@@ -85,6 +95,23 @@
       </div>
     </div>
 
+    <div class="stats-grid">
+      <div class="stat-tile queue">
+        <div>
+          <div class="stat-label">⏳ In Queue</div>
+          <div style="font-size:12px;opacity:0.78;">Menunggu dicetak</div>
+        </div>
+        <div class="stat-num" id="statQueue">0</div>
+      </div>
+      <div class="stat-tile printed">
+        <div>
+          <div class="stat-label">✅ Total Printed</div>
+          <div style="font-size:12px;opacity:0.78;">Sudah selesai dicetak</div>
+        </div>
+        <div class="stat-num" id="statPrinted">0</div>
+      </div>
+    </div>
+
     <div class="card">
       <div class="row" style="justify-content:space-between;margin-bottom:12px;">
         <h3 style="margin:0;">Pending Print Queue (<span id="pendingCount">0</span>)</h3>
@@ -120,6 +147,27 @@
       });
     }
 
+    async function markPrintedInDb(id) {
+      let { error } = await sb.from('print_jobs').update({
+        status: 'printed',
+        printed_at: new Date().toISOString()
+      }).eq('id', id);
+
+      // Fallback kalau lajur printed_at belum wujud dalam table Supabase
+      if (error) {
+        await sb.from('print_jobs').update({ status: 'printed' }).eq('id', id);
+      }
+    }
+
+    async function refreshStats() {
+      const [{ count: printedCount }, { count: queueCount }] = await Promise.all([
+        sb.from('print_jobs').select('*', { count: 'exact', head: true }).eq('status', 'printed'),
+        sb.from('print_jobs').select('*', { count: 'exact', head: true }).in('status', ['pending', 'printing'])
+      ]);
+      document.getElementById('statPrinted').textContent = printedCount || 0;
+      document.getElementById('statQueue').textContent = queueCount || 0;
+    }
+
     async function executePrintJob(job) {
       if (printingIds.has(job.id)) return;
       printingIds.add(job.id);
@@ -140,11 +188,8 @@
 
         window.print();
 
-        // Mark as 'printed' so it NEVER prints again
-        await sb.from('print_jobs').update({
-          status: 'printed',
-          printed_at: new Date().toISOString()
-        }).eq('id', job.id);
+        // Mark as 'printed' so it NEVER prints again and counts accurately
+        await markPrintedInDb(job.id);
 
         await loadPendingJobs();
       } finally {
@@ -153,10 +198,7 @@
     }
 
     async function markJobDone(id) {
-      await sb.from('print_jobs').update({
-        status: 'printed',
-        printed_at: new Date().toISOString()
-      }).eq('id', id);
+      await markPrintedInDb(id);
       await loadPendingJobs();
     }
 
@@ -170,6 +212,8 @@
 
       if (error || !Array.isArray(data)) return;
       document.getElementById('pendingCount').textContent = data.length;
+      await refreshStats();
+
       const grid = document.getElementById('jobGrid');
 
       if (!data.length) {
@@ -209,9 +253,9 @@
       setInterval(sendHeartbeat, 10000);
       await loadPendingJobs();
 
-      // Realtime listener for instant printing
+      // Realtime listener for instant printing & live counter updates
       sb.channel('print_jobs_live')
-        .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'print_jobs' }, () => {
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'print_jobs' }, () => {
           loadPendingJobs();
         })
         .subscribe();
