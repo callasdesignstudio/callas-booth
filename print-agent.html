@@ -29,10 +29,6 @@
     .stat-tile.printed { background: linear-gradient(135deg, #dcfce7, #bbf7d0); color: #14532d; }
     .stat-label { font-size: 13px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.6px; opacity: 0.85; }
     .stat-num { font-size: 36px; font-weight: 800; line-height: 1; }
-    .code-box {
-      font-size: 36px; font-weight: 800; letter-spacing: 6px; color: #a62b67;
-      background: #fff0f7; padding: 10px 20px; border-radius: 18px; border: 2px dashed #e484b1;
-    }
     button {
       padding: 10px 18px; border-radius: 14px; border: 0; font-weight: 700; cursor: pointer;
       background: linear-gradient(135deg, #ee7bb1, #d94e8f); color: #fff; font-size: 14px;
@@ -78,19 +74,22 @@
     <div class="card">
       <div class="row" style="justify-content:space-between;">
         <div>
-          <div style="font-size:12px;font-weight:700;color:#846173;">IPAD PAIR CODE</div>
-          <div class="code-box" id="pairCodeEl">------</div>
+          <div style="font-size:12px;font-weight:700;color:#846173;">EVENT PAIR CODE</div>
+          <div class="row" style="margin-top:6px;">
+            <input id="pairInput" maxlength="6" inputmode="numeric" placeholder="000000"
+              style="width:155px;margin:0;font-size:24px;font-weight:800;letter-spacing:5px;text-align:center;color:#a62b67;background:#fff0f7;border:2px dashed #e484b1;" />
+            <button id="applyCodeBtn" type="button">Connect</button>
+          </div>
         </div>
         <div>
           <div class="row">
             <h2 style="margin:0;">Print Station Active</h2>
-            <span class="badge" id="rtBadge">● Live Connected</span>
+            <span class="badge" id="rtBadge">● Waiting Code</span>
           </div>
-          <p style="margin:6px 0 0;font-size:13px;color:#846173;">Keep this tab open during your event. Duplicate prints are blocked automatically.</p>
+          <p style="margin:6px 0 0;font-size:13px;color:#846173;">Enter the 6-digit code from your Event card in Admin Dashboard.</p>
         </div>
         <div class="row">
           <button id="autoPrintBtn" class="alt">Auto-Print: OFF</button>
-          <button id="newCodeBtn" class="alt">New Code</button>
         </div>
       </div>
     </div>
@@ -124,11 +123,12 @@
   <script>
     const sb = supabase.createClient(window.BOOTH_ENV.SUPABASE_URL, window.BOOTH_ENV.SUPABASE_ANON_KEY);
     const urlPair = new URLSearchParams(location.search).get('pair');
-    let pairCode = (urlPair || localStorage.getItem('callas_station_code') || String(Math.floor(100000 + Math.random() * 900000))).replace(/\D/g, '').slice(0, 6);
+    let pairCode = (urlPair || localStorage.getItem('callas_station_code') || '').replace(/\D/g, '').slice(0, 6);
     if (pairCode) localStorage.setItem('callas_station_code', pairCode);
 
     let autoPrint = localStorage.getItem('callas_auto_print') === '1';
-    const printingIds = new Set(); // Prevents double-triggering the same job ID
+    let liveChannel = null;
+    const printingIds = new Set();
 
     function updateAutoBtn() {
       const btn = document.getElementById('autoPrintBtn');
@@ -136,7 +136,21 @@
       btn.className = autoPrint ? 'ok' : 'alt';
     }
 
+    function updateBadge() {
+      const badge = document.getElementById('rtBadge');
+      if (pairCode.length === 6) {
+        badge.textContent = `● Connected: ${pairCode}`;
+        badge.style.background = '#dcfce7';
+        badge.style.color = '#166534';
+      } else {
+        badge.textContent = '● Enter Event Code';
+        badge.style.background = '#ffe4e8';
+        badge.style.color = '#b4233c';
+      }
+    }
+
     async function sendHeartbeat() {
+      if (pairCode.length !== 6) return;
       const payload = new Blob([JSON.stringify({
         pairCode,
         printer: 'Browser Print Station',
@@ -154,13 +168,17 @@
         printed_at: new Date().toISOString()
       }).eq('id', id);
 
-      // Fallback kalau lajur printed_at belum wujud dalam table Supabase
       if (error) {
         await sb.from('print_jobs').update({ status: 'printed' }).eq('id', id);
       }
     }
 
     async function refreshStats() {
+      if (pairCode.length !== 6) {
+        document.getElementById('statPrinted').textContent = '0';
+        document.getElementById('statQueue').textContent = '0';
+        return;
+      }
       const [{ count: printedCount }, { count: queueCount }] = await Promise.all([
         sb.from('print_jobs').select('*', { count: 'exact', head: true }).eq('status', 'printed').eq('pair_code', pairCode),
         sb.from('print_jobs').select('*', { count: 'exact', head: true }).in('status', ['pending', 'printing']).eq('pair_code', pairCode)
@@ -174,7 +192,6 @@
       printingIds.add(job.id);
 
       try {
-        // Immediately mark as 'printing' in DB so no other tab/poll picks it up
         await sb.from('print_jobs').update({ status: 'printing' }).eq('id', job.id);
 
         const sheet = document.getElementById('printSheet');
@@ -183,15 +200,11 @@
           <div class="print-page"><img src="${job.image_url}" /></div>
         `).join('');
 
-        // Wait for image to finish decoding before opening print dialog
         const imgs = Array.from(sheet.querySelectorAll('img'));
         await Promise.all(imgs.map((img) => img.complete ? Promise.resolve() : new Promise((r) => { img.onload = r; img.onerror = r; })));
 
         window.print();
-
-        // Mark as 'printed' so it NEVER prints again and counts accurately
         await markPrintedInDb(job.id);
-
         await loadPendingJobs();
       } finally {
         printingIds.delete(job.id);
@@ -204,21 +217,27 @@
     }
 
     async function loadPendingJobs() {
+      const grid = document.getElementById('jobGrid');
+      if (pairCode.length !== 6) {
+        document.getElementById('pendingCount').textContent = '0';
+        await refreshStats();
+        grid.innerHTML = '<div style="color:#846173;font-size:13px;">Enter the 6-digit Event Pair Code above and click <b>Connect</b>.</div>';
+        return;
+      }
+
       const { data, error } = await sb
         .from('print_jobs')
         .select('*')
         .eq('status', 'pending')
-        .or(`pair_code.eq.${pairCode},pair_code.eq.`)
+        .eq('pair_code', pairCode)
         .order('created_at', { ascending: true });
 
       if (error || !Array.isArray(data)) return;
       document.getElementById('pendingCount').textContent = data.length;
       await refreshStats();
 
-      const grid = document.getElementById('jobGrid');
-
       if (!data.length) {
-        grid.innerHTML = '<div style="color:#846173;font-size:13px;">No pending jobs. Waiting for iPad or Admin +1 Print...</div>';
+        grid.innerHTML = `<div style="color:#846173;font-size:13px;">No pending jobs for Event Code <b>${pairCode}</b>. Waiting for iPad...</div>`;
         return;
       }
 
@@ -247,34 +266,47 @@
       }
     }
 
-    async function startStation() {
-      document.getElementById('pairCodeEl').textContent = pairCode;
-      updateAutoBtn();
-      await sendHeartbeat();
-      setInterval(sendHeartbeat, 10000);
-      await loadPendingJobs();
-
-      // Realtime listener for instant printing & live counter updates
-      sb.channel(`print_jobs_live_${pairCode}`)
+    function subscribeLive() {
+      if (liveChannel) {
+        sb.removeChannel(liveChannel);
+        liveChannel = null;
+      }
+      if (pairCode.length !== 6) return;
+      liveChannel = sb.channel(`print_jobs_live_${pairCode}`)
         .on('postgres_changes', { event: '*', schema: 'public', table: 'print_jobs' }, () => {
           loadPendingJobs();
         })
         .subscribe();
     }
 
+    async function startStation() {
+      document.getElementById('pairInput').value = pairCode;
+      updateAutoBtn();
+      updateBadge();
+      if (pairCode.length === 6) {
+        await sendHeartbeat();
+        subscribeLive();
+      }
+      setInterval(sendHeartbeat, 10000);
+      await loadPendingJobs();
+    }
+
+    document.getElementById('applyCodeBtn').onclick = async () => {
+      const val = document.getElementById('pairInput').value.replace(/\D/g, '').slice(0, 6);
+      if (val.length !== 6) return alert('Sila masukkan 6-digit Event Pair Code dari Admin Dashboard.');
+      pairCode = val;
+      localStorage.setItem('callas_station_code', pairCode);
+      updateBadge();
+      await sendHeartbeat();
+      subscribeLive();
+      await loadPendingJobs();
+    };
+
     document.getElementById('autoPrintBtn').onclick = () => {
       autoPrint = !autoPrint;
       localStorage.setItem('callas_auto_print', autoPrint ? '1' : '0');
       updateAutoBtn();
       if (autoPrint) loadPendingJobs();
-    };
-
-    document.getElementById('newCodeBtn').onclick = () => {
-      pairCode = String(Math.floor(100000 + Math.random() * 900000));
-      localStorage.setItem('callas_station_code', pairCode);
-      document.getElementById('pairCodeEl').textContent = pairCode;
-      sendHeartbeat();
-      loadPendingJobs();
     };
 
     document.getElementById('refreshBtn').onclick = loadPendingJobs;
