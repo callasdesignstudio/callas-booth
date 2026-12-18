@@ -390,7 +390,7 @@
         <!-- EVENTS -->
         <section id="tab-sesi" style="display:none;">
           <h1>Events</h1>
-          <p class="sub">Create an event, choose its Welcome Screen, and tap the 4R frame cards you want customers to choose from.</p>
+          <p class="sub">Create an event, choose its Welcome Screen, and tap the 4R frame cards you want customers to choose from. Each event automatically gets its own unique 6-digit Pair Code for multi-event isolation.</p>
           <div class="card">
             <div class="row">
               <div style="flex:2;min-width:220px;">
@@ -726,6 +726,7 @@
     let activeAgent = null;
     let activeGalleryFolder = 'all';
     let lastLoadedPhotos = [];
+    let eventStatsMap = new Map();
     const selectedNewSessionTpls = new Set();
     const selectedGalleryUrls = new Set();
     const sessionPrints = new Map();
@@ -733,6 +734,18 @@
     const statusEl = document.getElementById('status');
     const setStatus = (m) => { statusEl.textContent = m; };
     const uid = (p) => `${p}_${Math.random().toString(16).slice(2, 10)}${Date.now().toString(16).slice(-4)}`;
+
+    const getEventPair = (s) => {
+      if (!s) return '';
+      if (!s.pairCode) s.pairCode = String(Math.floor(100000 + Math.random() * 900000));
+      return String(s.pairCode).replace(/\D/g, '').slice(0, 6);
+    };
+
+    const boothUrl = (sessionId) => {
+      const s = state.sessions.find((x) => x.id === sessionId);
+      const code = getEventPair(s);
+      return new URL(`./index.html?session=${encodeURIComponent(sessionId)}&pair=${encodeURIComponent(code)}`, location.href).href;
+    };
 
     const getActiveTpl = () => {
       const t = state.templates.find((x) => x.id === activeTplId) || state.templates[0];
@@ -757,12 +770,63 @@
       return w;
     };
 
-    const boothUrl = (sessionId) => new URL(`./index.html?session=${encodeURIComponent(sessionId)}`, location.href).href;
-
     function hexToRgba(hex, alpha) {
       const clean = String(hex || '').replace('#', '').trim();
       if (clean.length !== 6) return `rgba(244, 167, 200, ${alpha})`;
       return `rgba(${parseInt(clean.slice(0, 2), 16)}, ${parseInt(clean.slice(2, 4), 16)}, ${parseInt(clean.slice(4, 6), 16)}, ${alpha})`;
+    }
+
+    function formatDuration(ms) {
+      if (!ms || ms < 60000) return '< 1m';
+      const totalMins = Math.floor(ms / 60000);
+      const hrs = Math.floor(totalMins / 60);
+      const mins = totalMins % 60;
+      return hrs > 0 ? `${hrs}h ${mins}m` : `${mins}m`;
+    }
+
+    async function refreshEventSummaries() {
+      eventStatsMap.clear();
+      const { data: jobs } = await sb
+        .from('print_jobs')
+        .select('session_id, session_name, pair_code, status, copies, created_at');
+
+      for (const s of state.sessions) {
+        const { data: files } = await sb.storage.from('booth-assets').list(`softcopy/${s.id}`, { limit: 500 });
+        const imgFiles = Array.isArray(files) ? files.filter((f) => /\.jpg$/i.test(f.name)) : [];
+        const snapshots = imgFiles.length;
+        const evCode = getEventPair(s);
+
+        const sesJobs = Array.isArray(jobs)
+          ? jobs.filter((j) =>
+              j.session_id === s.id ||
+              (evCode && j.pair_code === evCode) ||
+              (!j.session_id && j.session_name === s.name)
+            )
+          : [];
+
+        let printed = 0;
+        const timestamps = [];
+
+        sesJobs.forEach((j) => {
+          if (j.status === 'printed') printed += (Number(j.copies) || 1);
+          if (j.created_at) timestamps.push(new Date(j.created_at).getTime());
+        });
+
+        imgFiles.forEach((f) => {
+          if (f.created_at) timestamps.push(new Date(f.created_at).getTime());
+        });
+
+        let duration = '—';
+        if (timestamps.length >= 2) {
+          const minT = Math.min(...timestamps);
+          const maxT = Math.max(...timestamps);
+          duration = formatDuration(maxT - minT);
+        } else if (timestamps.length === 1) {
+          duration = '1 shot';
+        }
+
+        eventStatsMap.set(s.id, { snapshots, printed, duration });
+      }
     }
 
     function stopPreviewCam() {
@@ -892,6 +956,7 @@
             storagePath: `softcopy/${f.name}`,
             fileName: f.name,
             id: f.name.replace(/\.jpg$/i, ''),
+            folderId: '',
             folderLabel: 'General',
             createdAt: f.created_at || '',
           });
@@ -915,6 +980,7 @@
             storagePath: `softcopy/${folderId}/${f.name}`,
             fileName: f.name,
             id: f.name.replace(/\.jpg$/i, ''),
+            folderId,
             folderLabel: label,
             createdAt: f.created_at || '',
           });
@@ -946,7 +1012,7 @@
             <div class="muted" style="word-break:break-all;">${item.id}</div>
             <div class="row" style="justify-content:space-between;">
               <a class="btn alt" href="${url}" download="${item.fileName}" target="_blank" style="padding:6px 9px;font-size:12px;">Save</a>
-              <button type="button" data-reprint-url="${url}" data-reprint-path="${item.storagePath}" data-reprint-folder="${item.folderLabel}" data-reprint-id="${item.id}" style="padding:6px 10px;font-size:12px;">+1 Print${count ? ` (${count})` : ''}</button>
+              <button type="button" data-reprint-url="${url}" data-reprint-path="${item.storagePath}" data-reprint-folder-id="${item.folderId}" data-reprint-folder="${item.folderLabel}" data-reprint-id="${item.id}" style="padding:6px 10px;font-size:12px;">+1 Print${count ? ` (${count})` : ''}</button>
               <button type="button" class="danger" data-del-photo="${item.storagePath}" style="padding:6px 9px;font-size:12px;">Delete</button>
             </div>
           </div>
@@ -977,12 +1043,16 @@
       const photoId = btn.dataset.reprintId;
       const storagePath = btn.dataset.reprintPath;
       const imageUrl = btn.dataset.reprintUrl;
+      const folderId = btn.dataset.reprintFolderId || '';
       const folderLabel = btn.dataset.reprintFolder;
+      const sesObj = state.sessions.find((s) => s.id === folderId);
+      const targetPair = sesObj ? getEventPair(sesObj) : (activeAgent?.pairCode || '');
 
       setStatus(`Queueing +1 copy of ${photoId}...`);
       try {
         const { error } = await sb.from('print_jobs').insert({
-          pair_code: activeAgent?.pairCode || '',
+          pair_code: targetPair,
+          session_id: folderId || 'default',
           session_name: folderLabel || 'Reprint',
           photo_id: photoId,
           image_url: imageUrl,
@@ -992,7 +1062,7 @@
         if (error) throw new Error(error.message);
 
         sessionPrints.set(storagePath, (sessionPrints.get(storagePath) || 0) + 1);
-        setStatus(`✓ Queued +1 copy of ${photoId} (1 copy only).`);
+        setStatus(`✓ Queued +1 copy of ${photoId} to Pair ${targetPair || 'Station'}.`);
         await refreshSoftcopyGallery();
       } catch (err) {
         setStatus(`Print failed: ${err.message}`);
@@ -1445,6 +1515,7 @@
         if (!validTplIds.has(id)) selectedNewSessionTpls.delete(id);
       });
       state.sessions.forEach((s) => {
+        getEventPair(s);
         if (Array.isArray(s.templateIds)) {
           s.templateIds = s.templateIds.filter((id) => validTplIds.has(id));
           if (!s.templateIds.length && state.templates[0]) s.templateIds = [state.templates[0].id];
@@ -1511,6 +1582,7 @@
           state.templates = cfg.templates;
         }
         state.sessions = Array.isArray(cfg.sessions) ? cfg.sessions : [];
+        state.sessions.forEach((s) => getEventPair(s));
       }
 
       if (!state.welcomePresets.length) state.welcomePresets = [defaultWelcomePreset()];
@@ -1527,6 +1599,7 @@
 
       const { count } = await sb.from('print_jobs').select('*', { count: 'exact', head: true }).eq('status', 'printed');
       document.getElementById('statPhotos').textContent = count || 0;
+      await refreshEventSummaries();
       setStatus('');
       renderAll();
       await Promise.all([refreshLibrary(), refreshPrintConsole()]);
@@ -1834,6 +1907,10 @@
     function sessionRowHtml(s) {
       const assignedIds = getSessionTplIds(s);
       const currentWelId = s.welcomeId || state.welcomePresets[0]?.id || '';
+      const st = eventStatsMap.get(s.id) || { snapshots: 0, printed: 0, duration: '—' };
+      const evCode = getEventPair(s);
+      const evMonitorUrl = `./monitor.html?pair=${encodeURIComponent(evCode)}`;
+      const evPrintUrl = `./print-agent.html?pair=${encodeURIComponent(evCode)}`;
 
       const welOpts = state.welcomePresets.map((w) => `
         <option value="${w.id}" ${w.id === currentWelId ? 'selected' : ''}>Welcome: ${w.name}</option>
@@ -1854,9 +1931,17 @@
             <div>
               <strong style="font-size:15px;">${s.name}</strong>
               <div class="muted">${assignedIds.length} frame(s) active</div>
+              <div class="row" style="gap:6px;margin-top:6px;">
+                <span class="badge" style="background:#fff0f7;color:#a62b67;border:1px solid #e484b1;">🔗 Code: ${evCode}</span>
+                <span class="badge">⏱️ ${st.duration}</span>
+                <span class="badge" style="background:#ffe6f1;color:#a62b67;">📸 ${st.snapshots} Snapshots</span>
+                <span class="badge online">🖨️ ${st.printed} Printed</span>
+              </div>
             </div>
             <div class="row">
               <select data-ses-wel="${s.id}" style="width:auto;padding:7px 11px;font-size:12.5px;">${welOpts}</select>
+              <a class="btn alt" href="${evMonitorUrl}" target="_blank">📺 Monitor</a>
+              <a class="btn alt" href="${evPrintUrl}" target="_blank">🖨️ Print</a>
               <button class="alt" type="button" data-open-gal="${s.id}">Gallery</button>
               <button class="alt" type="button" data-copy="${s.id}">Copy Link</button>
               <a class="btn alt" href="${boothUrl(s.id)}" target="_blank">Open Booth</a>
@@ -1993,16 +2078,18 @@
       const templateIds = selectedNewSessionTpls.size
         ? Array.from(selectedNewSessionTpls)
         : [state.templates[0].id];
+      const eventPairCode = String(Math.floor(100000 + Math.random() * 900000));
       state.sessions.unshift({
         id: uid('ses'),
         name,
+        pairCode: eventPairCode,
         welcomeId,
         templateId: templateIds[0],
         templateIds,
         createdAt: new Date().toISOString()
       });
       document.getElementById('newSessionName').value = '';
-      persistCloud('Event created.');
+      persistCloud(`Event created with Pair Code ${eventPairCode}.`);
     };
 
     document.getElementById('welcomePresetSelect').onchange = (e) => {
