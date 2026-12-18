@@ -123,8 +123,9 @@
 
   <script>
     const sb = supabase.createClient(window.BOOTH_ENV.SUPABASE_URL, window.BOOTH_ENV.SUPABASE_ANON_KEY);
-    let pairCode = localStorage.getItem('callas_station_code') || String(Math.floor(100000 + Math.random() * 900000));
-    localStorage.setItem('callas_station_code', pairCode);
+    const urlPair = new URLSearchParams(location.search).get('pair');
+    let pairCode = (urlPair || localStorage.getItem('callas_station_code') || String(Math.floor(100000 + Math.random() * 900000))).replace(/\D/g, '').slice(0, 6);
+    if (pairCode) localStorage.setItem('callas_station_code', pairCode);
 
     let autoPrint = localStorage.getItem('callas_auto_print') === '1';
     const printingIds = new Set(); // Prevents double-triggering the same job ID
@@ -161,8 +162,8 @@
 
     async function refreshStats() {
       const [{ count: printedCount }, { count: queueCount }] = await Promise.all([
-        sb.from('print_jobs').select('*', { count: 'exact', head: true }).eq('status', 'printed'),
-        sb.from('print_jobs').select('*', { count: 'exact', head: true }).in('status', ['pending', 'printing'])
+        sb.from('print_jobs').select('*', { count: 'exact', head: true }).eq('status', 'printed').eq('pair_code', pairCode),
+        sb.from('print_jobs').select('*', { count: 'exact', head: true }).in('status', ['pending', 'printing']).eq('pair_code', pairCode)
       ]);
       document.getElementById('statPrinted').textContent = printedCount || 0;
       document.getElementById('statQueue').textContent = queueCount || 0;
@@ -254,7 +255,7 @@
       await loadPendingJobs();
 
       // Realtime listener for instant printing & live counter updates
-      sb.channel('print_jobs_live')
+      sb.channel(`print_jobs_live_${pairCode}`)
         .on('postgres_changes', { event: '*', schema: 'public', table: 'print_jobs' }, () => {
           loadPendingJobs();
         })
