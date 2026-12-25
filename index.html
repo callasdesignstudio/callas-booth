@@ -298,7 +298,7 @@
       <div class="timer-badge" id="previewTimer">Closing in 20s</div>
       <div class="qr-box" id="qrBox">Generating QR...</div>
       <div style="font-size:12px;color:#ffd9eb;font-weight:600;">Scan QR to download softcopy</div>
-      <div style="font-size:13px;color:#ffeaf4;font-weight:700;">Extra 4R copies? (max 3)</div>
+      <div id="extraLabel" style="font-size:13px;color:#ffeaf4;font-weight:700;">Extra 4R copies? (max 3)</div>
       <div class="copies" id="copiesRow">
         <button type="button" data-copies="1" class="active">1</button>
         <button type="button" data-copies="2">2</button>
@@ -391,7 +391,6 @@
     let secretTaps = 0;
     let secretTimer = null;
 
-    // Admin camera preference: 'ipad' or 'iphone'
     let preferredCam = localStorage.getItem('callas_cam_mode') || 'ipad';
     let remoteCamChannel = null;
     let remoteCamOnline = false;
@@ -769,6 +768,10 @@
         sessionId: session?.id || 'default',
         eventName: session?.name || cfg.eventName || 'Photobooth',
         boothMode: (sessionId ? true : cfg.boothMode !== 'classic') ? 'welcome' : 'classic',
+        previewSec: Number(session?.previewSec) || 20,
+        autoPrint: session?.autoPrint !== false,
+        allowPrintExtra: session?.allowPrintExtra !== false,
+        allowRetake: session?.allowRetake !== false,
         availableTemplates: pool,
         welcome: {
           imageUrl: '', imgFit: 'fill', imgX: 0, imgY: 0, imgScale: 1,
@@ -913,7 +916,7 @@
       octx.drawImage(img, 0, 0, W, H);
 
       slots.forEach((slot) => {
-        const pad = 6; // Luaskan 6px ke luar kotak untuk padam garisan tepi hijau
+        const pad = 6;
         const sx = Math.max(0, Math.round(slot.x - pad));
         const sy = Math.max(0, Math.round(slot.y - pad));
         const sw = Math.min(W - sx, Math.round(slot.w + pad * 2));
@@ -923,7 +926,6 @@
         const imgData = octx.getImageData(sx, sy, sw, sh);
         const d = imgData.data;
 
-        // Ambil warna sampel di tengah kotak
         const cx = Math.floor(sw / 2);
         const cy = Math.floor(sh / 2);
         const cp = (cy * sw + cx) * 4;
@@ -1033,7 +1035,7 @@
 
     function startPreviewTimer() {
       clearPreviewTimer();
-      let left = 20;
+      let left = Number(activeCfg?.previewSec) || 20;
       previewTimer.textContent = `Closing in ${left}s`;
       previewTimerId = setInterval(() => {
         left -= 1;
@@ -1191,13 +1193,20 @@
 
       setCopies(1);
       printBtn.disabled = false;
+
+      const allowExtra = activeCfg.allowPrintExtra !== false;
+      const allowRetake = activeCfg.allowRetake !== false;
+      document.getElementById('extraLabel').style.display = allowExtra ? 'block' : 'none';
+      document.getElementById('copiesRow').style.display = allowExtra ? 'flex' : 'none';
+      document.getElementById('printBtn').style.display = allowExtra ? 'inline-block' : 'none';
+      retakeBtn.style.display = allowRetake ? 'inline-block' : 'none';
+
       resultView.style.display = 'flex';
       setToast('');
       startPreviewTimer();
       await publishSoftcopy(currentPhotoId, finalBlob);
 
-      // AUTO-PRINT: Terus hantar 1 salinan ke print-agent.html sebaik sahaja gambar siap
-      if (finalPublicUrl && token === runToken) {
+      if (activeCfg.autoPrint !== false && finalPublicUrl && token === runToken) {
         setToast('Auto-sending 1 copy to printer...');
         const { error } = await sb.from('print_jobs').insert({
           pair_code: pairCode || '',
