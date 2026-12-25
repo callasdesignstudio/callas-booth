@@ -42,10 +42,9 @@
     .job-card img { width: 100%; aspect-ratio: 3 / 2; object-fit: contain; border-radius: 12px; background: #faf0f5; }
     .badge { padding: 5px 12px; border-radius: 999px; font-size: 12px; font-weight: 800; background: #dcfce7; color: #166534; }
 
-    /* Dedicated 4R Landscape Print Sheet (6x4 inches) */
+    /* Dedicated 4R Auto-Orientation Print Sheet */
     #printSheet { display: none; }
     @media print {
-      @page { size: 6in 4in; margin: 0; }
       body { background: #fff; padding: 0; margin: 0; }
       .wrap { display: none !important; }
       #printSheet { display: block !important; }
@@ -217,6 +216,19 @@
 
         const imgs = Array.from(sheet.querySelectorAll('img'));
         await Promise.all(imgs.map((img) => img.complete ? Promise.resolve() : new Promise((r) => { img.onload = r; img.onerror = r; })));
+
+        // Auto-detect Landscape vs Portrait berdasarkan saiz sebenar gambar
+        const firstImg = imgs[0];
+        const isLandscape = firstImg && firstImg.naturalWidth > firstImg.naturalHeight;
+        let pageStyle = document.getElementById('dynamicPageStyle');
+        if (!pageStyle) {
+          pageStyle = document.createElement('style');
+          pageStyle.id = 'dynamicPageStyle';
+          document.head.appendChild(pageStyle);
+        }
+        pageStyle.textContent = isLandscape
+          ? '@media print { @page { size: 6in 4in; margin: 0; } }'
+          : '@media print { @page { size: 4in 6in; margin: 0; } }';
 
         window.print();
         await markPrintedInDb(job.id);
