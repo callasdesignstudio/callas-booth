@@ -913,24 +913,26 @@
       octx.drawImage(img, 0, 0, W, H);
 
       slots.forEach((slot) => {
-        const sx = Math.max(0, Math.round(slot.x));
-        const sy = Math.max(0, Math.round(slot.y));
-        const sw = Math.min(W - sx, Math.round(slot.w));
-        const sh = Math.min(H - sy, Math.round(slot.h));
+        const pad = 6; // Luaskan 6px ke luar kotak untuk padam garisan tepi hijau
+        const sx = Math.max(0, Math.round(slot.x - pad));
+        const sy = Math.max(0, Math.round(slot.y - pad));
+        const sw = Math.min(W - sx, Math.round(slot.w + pad * 2));
+        const sh = Math.min(H - sy, Math.round(slot.h + pad * 2));
         if (sw <= 0 || sh <= 0) return;
 
         const imgData = octx.getImageData(sx, sy, sw, sh);
         const d = imgData.data;
 
+        // Ambil warna sampel di tengah kotak
         const cx = Math.floor(sw / 2);
         const cy = Math.floor(sh / 2);
         const cp = (cy * sw + cx) * 4;
         const cr = d[cp], cg = d[cp + 1], cb = d[cp + 2], ca = d[cp + 3];
 
-        if (ca > 180) {
+        if (ca > 120) {
           for (let i = 0; i < d.length; i += 4) {
             const dist = Math.hypot(d[i] - cr, d[i + 1] - cg, d[i + 2] - cb);
-            if (dist <= 55) {
+            if (dist <= 110) {
               d[i + 3] = 0;
             }
           }
