@@ -657,18 +657,13 @@
     const sb = supabase.createClient(window.BOOTH_ENV.SUPABASE_URL, window.BOOTH_ENV.SUPABASE_ANON_KEY);
     const SCALE = 3;
 
-    // Pair side-by-side or top-bottom symmetrically: Box 1 & Box 2 -> Pose 1, Box 3 & Box 4 -> Pose 2, Box 5 & Box 6 -> Pose 3!
     function assignPairedPoses(slots, orientation = 'landscape') {
       if (!Array.isArray(slots) || !slots.length) return;
       const n = slots.length;
       if (n >= 2 && n % 2 === 0) {
-        slots.forEach((s, idx) => {
-          s.poseIndex = Math.floor(idx / 2);
-        });
+        slots.forEach((s, idx) => { s.poseIndex = Math.floor(idx / 2); });
       } else {
-        slots.forEach((s, idx) => {
-          s.poseIndex = idx;
-        });
+        slots.forEach((s, idx) => { s.poseIndex = idx; });
       }
     }
 
@@ -684,22 +679,14 @@
       const slots = Array.from({ length: count }, (_, i) => {
         const r = Math.floor(i / cols);
         const c = i % cols;
-        return {
-          x: padX + c * (w + gap),
-          y: padY + r * (h + gap),
-          w,
-          h,
-          rotation: 0,
-          poseIndex: 0
-        };
+        return { x: padX + c * (w + gap), y: padY + r * (h + gap), w, h, rotation: 0, poseIndex: 0 };
       });
       assignPairedPoses(slots, orientation);
       return slots;
     };
 
     const defaultWelcomePreset = (id = 'wel_default', name = 'Default Welcome') => ({
-      id,
-      name,
+      id, name,
       imageUrl: '', imgFit: 'fill', imgX: 0, imgY: 0, imgScale: 1,
       btnText: 'Tap to Start', btnBg: '#f4a7c8', btnColor: '#22121a',
       btnX: 50, btnY: 78, btnScale: 1,
@@ -1302,13 +1289,7 @@
             const bw = maxX - minX + 1;
             const bh = maxY - minY + 1;
             if (bw >= 60 && bh >= 60 && bw < sw * 0.94 && bh < sh * 0.94 && area > bw * bh * 0.38) {
-              rawRects.push({
-                x: minX * SCAN_DIV,
-                y: minY * SCAN_DIV,
-                w: bw * SCAN_DIV,
-                h: bh * SCAN_DIV,
-                area
-              });
+              rawRects.push({ x: minX * SCAN_DIV, y: minY * SCAN_DIV, w: bw * SCAN_DIV, h: bh * SCAN_DIV, area });
             }
           }
         }
@@ -1325,17 +1306,10 @@
           return setStatus('Tiada kotak dikesan. Klik "🎯 Pick from Frame" terus di tengah kotak gambar atau naikkan slider Tolerance.');
         }
 
-        // Sort Top-to-Bottom rows first, then Left-to-Right
         foundRects.sort((a, b) => (Math.abs(a.y - b.y) > 50 ? a.y - b.y : a.x - b.x));
 
-        // Pair poses across each row so Row 1 = Pose #1 & #1, Row 2 = Pose #2 & #2, Row 3 = Pose #3 & #3!
         tpl.slots = foundRects.map((r) => ({
-          x: Math.round(r.x),
-          y: Math.round(r.y),
-          w: Math.round(r.w),
-          h: Math.round(r.h),
-          rotation: 0,
-          poseIndex: 0
+          x: Math.round(r.x), y: Math.round(r.y), w: Math.round(r.w), h: Math.round(r.h), rotation: 0, poseIndex: 0
         }));
         assignPairedPoses(tpl.slots, tpl.orientation);
 
@@ -1367,12 +1341,8 @@
       });
       if (!Array.isArray(data)) return;
       const toUrl = (name) => sb.storage.from('booth-assets').getPublicUrl(name).data.publicUrl;
-      library.frames = data
-        .filter((f) => /^frame-.*\.(png|jpg|jpeg|webp)$/i.test(f.name))
-        .map((f) => ({ name: f.name, url: toUrl(f.name) }));
-      library.welcomes = data
-        .filter((f) => /^welcome-.*\.(png|jpg|jpeg|webp)$/i.test(f.name))
-        .map((f) => ({ name: f.name, url: toUrl(f.name) }));
+      library.frames = data.filter((f) => /^frame-.*\.(png|jpg|jpeg|webp)$/i.test(f.name)).map((f) => ({ name: f.name, url: toUrl(f.name) }));
+      library.welcomes = data.filter((f) => /^welcome-.*\.(png|jpg|jpeg|webp)$/i.test(f.name)).map((f) => ({ name: f.name, url: toUrl(f.name) }));
       renderLibraries();
     }
 
@@ -1909,6 +1879,11 @@
       const evMonitorUrl = `./monitor.html?pair=${encodeURIComponent(evCode)}`;
       const evPrintUrl = `./print-agent.html?pair=${encodeURIComponent(evCode)}`;
 
+      const previewSec = Number(s.previewSec) || 20;
+      const autoPrint = s.autoPrint !== false;
+      const allowPrintExtra = s.allowPrintExtra !== false;
+      const allowRetake = s.allowRetake !== false;
+
       const welOpts = state.welcomePresets.map((w) => `
         <option value="${w.id}" ${w.id === currentWelId ? 'selected' : ''}>Welcome: ${w.name}</option>
       `).join('');
@@ -1945,7 +1920,29 @@
               <button class="danger" type="button" data-del="${s.id}">Delete</button>
             </div>
           </div>
+
           <div class="clean-pill-row">${pills}</div>
+
+          <div class="row" style="margin-top:10px;padding:10px 12px;border-radius:14px;background:#fff5f9;border:1px solid #f2d5e4;gap:14px;">
+            <label style="margin:0;display:flex;align-items:center;gap:6px;font-size:12px;">
+              ⏱️ Preview:
+              <select data-ses-preview="${s.id}" style="width:auto;padding:4px 8px;font-size:12px;">
+                ${[10, 15, 20, 30, 45, 60].map((v) => `<option value="${v}" ${previewSec === v ? 'selected' : ''}>${v}s</option>`).join('')}
+              </select>
+            </label>
+            <label style="margin:0;display:flex;align-items:center;gap:6px;font-size:12px;cursor:pointer;">
+              <input type="checkbox" data-ses-autoprint="${s.id}" ${autoPrint ? 'checked' : ''} />
+              Auto-Print (1 copy)
+            </label>
+            <label style="margin:0;display:flex;align-items:center;gap:6px;font-size:12px;cursor:pointer;">
+              <input type="checkbox" data-ses-extra="${s.id}" ${allowPrintExtra ? 'checked' : ''} />
+              Show Print Extra
+            </label>
+            <label style="margin:0;display:flex;align-items:center;gap:6px;font-size:12px;cursor:pointer;">
+              <input type="checkbox" data-ses-retake="${s.id}" ${allowRetake ? 'checked' : ''} />
+              Show Retake
+            </label>
+          </div>
         </div>
       `;
     }
@@ -1977,6 +1974,38 @@
           ses.templateIds = Array.from(set);
           ses.templateId = ses.templateIds[0];
           persistCloud(`Updated frames for ${ses.name}.`);
+        };
+      });
+      root.querySelectorAll('[data-ses-preview]').forEach((sel) => {
+        sel.onchange = () => {
+          const ses = state.sessions.find((x) => x.id === sel.dataset.sesPreview);
+          if (!ses) return;
+          ses.previewSec = Number(sel.value) || 20;
+          persistCloud(`Preview duration set to ${ses.previewSec}s for ${ses.name}.`);
+        };
+      });
+      root.querySelectorAll('[data-ses-autoprint]').forEach((cb) => {
+        cb.onchange = () => {
+          const ses = state.sessions.find((x) => x.id === cb.dataset.sesAutoprint);
+          if (!ses) return;
+          ses.autoPrint = cb.checked;
+          persistCloud(`Auto-Print ${cb.checked ? 'ON' : 'OFF'} for ${ses.name}.`);
+        };
+      });
+      root.querySelectorAll('[data-ses-extra]').forEach((cb) => {
+        cb.onchange = () => {
+          const ses = state.sessions.find((x) => x.id === cb.dataset.sesExtra);
+          if (!ses) return;
+          ses.allowPrintExtra = cb.checked;
+          persistCloud(`Print Extra ${cb.checked ? 'shown' : 'hidden'} for ${ses.name}.`);
+        };
+      });
+      root.querySelectorAll('[data-ses-retake]').forEach((cb) => {
+        cb.onchange = () => {
+          const ses = state.sessions.find((x) => x.id === cb.dataset.sesRetake);
+          if (!ses) return;
+          ses.allowRetake = cb.checked;
+          persistCloud(`Retake button ${cb.checked ? 'shown' : 'hidden'} for ${ses.name}.`);
         };
       });
     }
@@ -2083,16 +2112,17 @@
         welcomeId,
         templateId: templateIds[0],
         templateIds,
+        previewSec: 20,
+        autoPrint: true,
+        allowPrintExtra: true,
+        allowRetake: true,
         createdAt: new Date().toISOString()
       });
       document.getElementById('newSessionName').value = '';
       persistCloud(`Event created with Pair Code ${eventPairCode}.`);
     };
 
-    document.getElementById('welcomePresetSelect').onchange = (e) => {
-      activeWelcomeId = e.target.value;
-      renderAll();
-    };
+    document.getElementById('welcomePresetSelect').onchange = (e) => { activeWelcomeId = e.target.value; renderAll(); };
 
     document.getElementById('newWelcomePresetBtn').onclick = () => {
       const nw = defaultWelcomePreset(uid('wel'), `Welcome ${state.welcomePresets.length + 1}`);
@@ -2132,13 +2162,7 @@
     };
 
     document.getElementById('newTplBtn').onclick = () => {
-      const t = {
-        id: uid('tpl'),
-        name: `Frame ${state.templates.length + 1}`,
-        orientation: 'landscape',
-        overlayUrl: '',
-        slots: defaultSlotsFor(4, 'landscape')
-      };
+      const t = { id: uid('tpl'), name: `Frame ${state.templates.length + 1}`, orientation: 'landscape', overlayUrl: '', slots: defaultSlotsFor(4, 'landscape') };
       state.templates.push(t);
       activeTplId = t.id;
       activeSlot = 0;
@@ -2158,23 +2182,10 @@
       await persistCloud('Template permanently deleted.');
     };
 
-    document.getElementById('frameFile').onchange = (e) => {
-      handleUpload4RFrame(e.target.files[0], true);
-      e.target.value = '';
-    };
-    document.getElementById('libUploadFrameInput').onchange = (e) => {
-      handleUpload4RFrame(e.target.files[0], false);
-      e.target.value = '';
-    };
-
-    document.getElementById('welcomeFile').onchange = (e) => {
-      handleUploadWelcomePoster(e.target.files[0], true);
-      e.target.value = '';
-    };
-    document.getElementById('libUploadWelcomeInput').onchange = (e) => {
-      handleUploadWelcomePoster(e.target.files[0], false);
-      e.target.value = '';
-    };
+    document.getElementById('frameFile').onchange = (e) => { handleUpload4RFrame(e.target.files[0], true); e.target.value = ''; };
+    document.getElementById('libUploadFrameInput').onchange = (e) => { handleUpload4RFrame(e.target.files[0], false); e.target.value = ''; };
+    document.getElementById('welcomeFile').onchange = (e) => { handleUploadWelcomePoster(e.target.files[0], true); e.target.value = ''; };
+    document.getElementById('libUploadWelcomeInput').onchange = (e) => { handleUploadWelcomePoster(e.target.files[0], false); e.target.value = ''; };
 
     document.querySelectorAll('[data-ratio]').forEach((b) => {
       b.onclick = () => {
@@ -2204,17 +2215,8 @@
       document.getElementById('toggleCamBtn').textContent = 'Stop Live Cam';
     };
 
-    document.getElementById('resetWelcomeImg').onclick = () => {
-      const w = getActiveWelcome();
-      w.imgX = 0; w.imgY = 0; w.imgScale = 1;
-      renderWelcome();
-    };
-    document.getElementById('clearWelcomeImg').onclick = () => {
-      const w = getActiveWelcome();
-      w.imageUrl = '';
-      renderWelcome();
-      renderLibraries();
-    };
+    document.getElementById('resetWelcomeImg').onclick = () => { const w = getActiveWelcome(); w.imgX = 0; w.imgY = 0; w.imgScale = 1; renderWelcome(); };
+    document.getElementById('clearWelcomeImg').onclick = () => { const w = getActiveWelcome(); w.imageUrl = ''; renderWelcome(); renderLibraries(); };
     document.getElementById('wImgFit').onchange = (e) => { getActiveWelcome().imgFit = e.target.value; renderWelcome(); };
     document.getElementById('wImgScale').oninput = (e) => { getActiveWelcome().imgScale = Number(e.target.value); renderWelcome(); };
     document.getElementById('wBtnText').oninput = (e) => { getActiveWelcome().btnText = e.target.value; renderWelcome(); };
