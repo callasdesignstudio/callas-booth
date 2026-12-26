@@ -74,7 +74,7 @@
   <div class="wrap" id="loginCard" style="max-width:380px;margin-top:60px;">
     <div class="card">
       <h2 style="margin:0 0 6px;">🖨️ Callas Print Station</h2>
-      <p style="margin:0 0 14px;font-size:13px;color:#846173;">Sign in on your printer laptop to receive iPad & Admin print jobs.</p>
+      <p style="margin:0 0 14px;font-size:13px;color:#846173;">Sign in on your printer laptop to receive iPad &amp; Admin print jobs.</p>
       <label style="font-size:12px;font-weight:700;">Admin Email</label>
       <input id="email" type="email" />
       <label style="font-size:12px;font-weight:700;">Password</label>
@@ -128,7 +128,10 @@
     <div class="card">
       <div class="row" style="justify-content:space-between;margin-bottom:12px;">
         <h3 style="margin:0;">Pending Print Queue (<span id="pendingCount">0</span>)</h3>
-        <button class="alt" id="refreshBtn">↻ Refresh Queue</button>
+        <div class="row">
+          <button class="alt" id="resetStuckBtn" type="button" style="color:#b4233c;border-color:#fecdd6;">↺ Reset Stuck Jobs</button>
+          <button class="alt" id="refreshBtn" type="button">↻ Refresh Queue</button>
+        </div>
       </div>
       <div class="job-grid" id="jobGrid"></div>
     </div>
@@ -337,6 +340,30 @@
     };
 
     document.getElementById('refreshBtn').onclick = loadPendingJobs;
+
+    document.getElementById('resetStuckBtn').onclick = async () => {
+      if (pairCode.length !== 6) return;
+      if (!confirm('Tukar semula semua job yang tersangkut ("printing") kepada "pending"?')) return;
+
+      const btn = document.getElementById('resetStuckBtn');
+      btn.disabled = true;
+      btn.textContent = 'Resetting...';
+
+      const { error } = await sb
+        .from('print_jobs')
+        .update({ status: 'pending' })
+        .eq('pair_code', pairCode)
+        .eq('status', 'printing');
+
+      btn.disabled = false;
+      btn.textContent = '↺ Reset Stuck Jobs';
+
+      if (error) {
+        alert('Gagal reset: ' + error.message);
+        return;
+      }
+      await loadPendingJobs();
+    };
 
     document.getElementById('loginBtn').onclick = async () => {
       const { error } = await sb.auth.signInWithPassword({
